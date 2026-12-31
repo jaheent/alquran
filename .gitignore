@@ -1,0 +1,20 @@
+# Trail local graph cache
+/.trail/
+
+# Large regenerable databases & raw downloads
+/External/data/
+/External/.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Android build artifacts
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.idea/
+*.iml

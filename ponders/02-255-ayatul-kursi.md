@@ -1,0 +1,60 @@
+---
+ref: "2:255"
+surah: 2
+title: "Ayat al-Kursi — Ring Composition & Rare Words"
+subtitle: "9-clause symmetry — 50 words, 23 roots, two hapax legomena"
+date: "2026-12-31"
+updated: "2026-12-31"
+tags: [tawhid, ring-composition, hapax, knowledge, protection]
+roots: [حيي, قوم, وسن, نوم, سمو, أرض, شفع, أذن, علم, حوط, شيأ, وسع, كرس, أود, حفظ, علو, عظم]
+visual: "html/ayatul-kursi-ring"
+visual_url: "http://localhost:27319/html/bEbPRk5AP7DzcJzJL9Pvh"
+---
+
+# Ayat al-Kursi (Surah Al-Baqarah, 2:255)
+
+ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌۭ وَلَا نَوْمٌۭ ۚ لَّهُۥ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍۢ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ
+
+> Allah — there is no deity except Him, the Ever-Living, the Sustainer of all existence. Neither drowsiness overtakes Him nor sleep. To Him belongs whatever is in the heavens and whatever is on the earth. Who is it that can intercede with Him except by His permission? He knows what is before them and what will be after them, and they encompass not a thing of His knowledge except for what He wills. His Kursi extends over the heavens and the earth, and their preservation tires Him not. And He is the Most High, the Most Great.
+
+## Visual
+
+- **Interactive Ring Map (Mirror default + Dial toggle):** [Open live preview](http://localhost:27319/html/bEbPRk5AP7DzcJzJL9Pvh) · [index.html](file:///home/jaheen/.local/share/artideck/projects/-home-jaheen-Projects-Quran/artifacts/html/ayatul-kursi-ring/index.html)
+- Silver-base standard, emerald highlights for active mirrored pairs, warm sand (`#d9b87a`) for rare/hapax roots (`سِنَة`, `يَـُٔودُهُۥ`, `كُرْسِيّ`).
+
+## Structural Map (9 Clauses, 50 Words, 23 Unique Roots)
+
+| Layer | Clauses | Mirror Pair |
+| --- | --- | --- |
+| L1 | `1 ↔ 9` | `ٱلْحَىُّ ٱلْقَيُّومُ` ↔ `ٱلْعَلِىُّ ٱلْعَظِيمُ` (paired Divine Names) |
+| L2 | `2 ↔ 8` | `سِنَةٌ` (hapax, `وسن`) ↔ `يَـُٔودُهُۥ` (hapax, `أود`) |
+| L3 | `3 ↔ 7` | Ownership of heavens & earth ↔ `كُرْسِيُّهُ` spanning heavens & earth (`كرس`, 2×) |
+| L4 | `4 ↔ 6` | `إِلَّا بِإِذْنِهِۦ` (permission) ↔ `إِلَّا بِمَا شَآءَ` (will / `حوط`) |
+| L5 | `5` (Axis) | `يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ` (complete knowledge) |
+
+## Reflection
+
+Across fifty Arabic words and twenty-three unique roots, Ayat al-Kursi folds inward as a nine-clause ring composition (`A–B–C–D–E–D'–C'–B'–A'`), where every opening clause meets a mirrored partner around Allah's complete knowledge at the center [1].
+
+The outer frame (`1 ↔ 9`) pairs two sets of Divine Names. Clause 1 opens with absolute uniqueness and active life — `ٱلْحَىُّ ٱلْقَيُّومُ` (the Ever-Living, the Sustainer of all existence), where `ٱلْقَيُّومُ` appears only three times in the entire Quran (`2:255`, `3:2`, `20:111`) [2]. Across the verse, clause 9 closes with `ٱلْعَلِىُّ ٱلْعَظِيمُ` (the Most High, the Most Great). Life and upkeep hold up the opening; height and majesty seal the ending.
+
+Stepping one layer inward (`2 ↔ 8`), two of the rarest words in the whole Quran sit directly across from each other. Clause 2 negates drowsiness and sleep using `سِنَةٌ` (root `وسن`) — not even deep sleep or a light nap, but the faintest first flicker of drowsiness before sleep — a hapax legomenon appearing only once in the entire Quran [3]. Its mirror partner, clause 8, declares that preserving the heavens and the earth does not tire Him using `يَـُٔودُهُۥ` (root `أود`) — not mere fatigue, but being bent or weighed down under an unbearable load — another hapax legomenon appearing only once in the entire Quran [3]. Human weakness always strikes from one of those two directions: our minds drift into sleep, or our shoulders buckle under sustained weight. Allah uses two once-in-a-Quran words to deny even the smallest trace of either frailty.
+
+The third layer (`3 ↔ 7`) moves across the cosmos. Clause 3 declares absolute ownership over everything in the heavens and the earth, and clause 7 declares that His *Kursi* stretches over both. The word `كُرْسِيّ` (root `كرس`) appears only twice in the entire Quran: here in `2:255`, and once in Surah Sad (`38:34`), where Allah describes testing Prophet Sulayman by placing a body upon his earthly *kursi* [4]. Even the greatest human throne is fragile enough to witness a test, while Allah's *Kursi* spans the heavens and the earth effortlessly.
+
+The inner mirror (`4 ↔ 6`) locks human agency inside Allah's permission and will using the same exception pattern (`إِلَّا`). Clause 4 asks who can intercede with Him except by His permission (`إِلَّا بِإِذْنِهِۦ`). Clause 6 declares that no one encompasses even a single thing of His knowledge except what He wills (`إِلَّا بِمَا شَآءَ`). Here the verb `يُحِيطُونَ` (Form IV of root `حوط`, occurring 28 times across the Quran) paints the image of trying to draw a circle around something to contain it [5]. We cannot draw a boundary around even one fragment of what He knows — yet right afterward in clause 7, His *Kursi* (`وَسِعَ`) effortlessly stretches over all we inhabit.
+
+At the exact center (clause 5) stands the pivot on which every other clause turns: `يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ` — He knows what is before them and what lies behind them [1]. Corpus links pull out the same Quranic web around this verse: `2:164` (4 shared roots: `أرض`, `حيي`, `سمو`, `خلف`), `4:85` (`شفع`, intercession), `34:9` (4 shared roots: `يدي`, `سمو`, `أرض`, `خلف`), and `10:18` (5 shared roots: `سمو`, `أرض`, `شفع`, `عند`, `علو`) [6].
+
+Viewed as a whole, the *Sahihayn* place this verse right at the crossroads of greatness and vulnerability. In *Sahih Muslim*, the Prophet ﷺ asked Ubayy ibn Ka'b which verse of the Book of Allah is greatest; when Ubayy named Ayat al-Kursi, the Prophet ﷺ tapped him warmly on the chest and prayed, "May knowledge be pleasant for you, O Abu al-Mundhir!" [7] And in *Sahih al-Bukhari*, the Prophet ﷺ affirmed the truth taught to Abu Hurayrah while guarding the Ramadan charity: whoever recites Ayat al-Kursi upon going to bed has a guardian from Allah watching over them until morning [8]. At the very hour we surrender to `سِنَة` (drowsiness) and `نَوْم` (sleep), we entrust ourselves to the One whom neither touches, and whose keeping never bends Him.
+
+## Footnotes
+
+- `[1]` Nine-clause ring composition (`A–B–C–D–E–D'–C'–B'–A'`, 50 words / 23 unique roots). Ring composition is a literary lens complementing classical tafsir, not a dogma mandated by it.
+- `[2]` Verified Quran-wide count for `ٱلْقَيُّومُ`: 3 occurrences — `2:255`, `3:2`, `20:111`.
+- `[3]` Verified Quran-wide rare words: `أود` (`يَئُودُ`) = 1 occurrence (unique in the Quran); `وسن` (`سِنَة`) = 1 occurrence (unique in the Quran).
+- `[4]` Verified Quran-wide count for root `كرس`: 2 occurrences — `2:255` and `38:34`.
+- `[5]` Arabic morphology (Quranic Arabic Corpus): `يُحِيطُونَ` (verb form IV, root `حوط`, 28 occurrences). *Tafsir as-Sa'di* on `2:255` explains the span of Allah's knowledge over past and future and that intercession occurs solely by His permission.
+- `[6]` Related verses sharing key roots with `2:255`: `2:164` (`أرض`, `حيي`, `سمو`, `خلف`), `4:85` (`شفع`), `34:9` (`يدي`, `سمو`, `أرض`, `خلف`), and `10:18` (`سمو`, `أرض`, `شفع`, `عند`, `علو`).
+- `[7]` *Sahih Muslim* `#1885` (Book of Prayer — Travellers), narrated by Ubayy ibn Ka'b.
+- `[8]` *Sahih al-Bukhari* `#2311` (also `#3275`, `#5010`), narrated by Abu Hurayrah.

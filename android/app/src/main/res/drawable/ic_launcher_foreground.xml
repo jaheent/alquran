@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 9C Kufic القرآن (Sundus & Fiddah Light: #F4F6F4 / #2A5244, no mihrab arc) -->
+    <!-- Scaled cleanly inside the 66dp Android adaptive icon safe circle -->
+    <group
+        android:translateX="10.48"
+        android:translateY="13.50"
+        android:scaleX="0.17"
+        android:scaleY="0.17">
+        <!-- Alif (ا) -->
+        <path
+            android:pathData="M366,196 V342"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="21"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Lam (ل) + Qaf (ق) rounded Kufic loop -->
+        <path
+            android:pathData="M322,196 V322 C322,334 314,342 302,342 H254 C242,342 234,334 234,322 V280 C234,268 242,260 254,260 H280 C292,260 298,266 298,278 V300"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="21"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Ra (ر) L-step -->
+        <path
+            android:pathData="M212,302 V352 C212,364 204,372 192,372 H170"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="21"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Left Alif (آ) -->
+        <path
+            android:pathData="M176,196 V274"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="21"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Minimal flat madda bar -->
+        <path
+            android:pathData="M156,170 H196"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="11"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Noon (ن) upright hook -->
+        <path
+            android:pathData="M138,260 V324 C138,336 146,344 158,344"
+            android:strokeColor="#FF2A5244"
+            android:strokeWidth="21"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+
+        <!-- Smooth-edge diamond nuqtas: 2 above Qaf, 1 inside Noon -->
+        <group android:pivotX="250" android:pivotY="225" android:rotation="45">
+            <path
+                android:fillColor="#FF2A5244"
+                android:pathData="M245.5,216 H254.5 A4.5,4.5 0 0,1 259,220.5 V229.5 A4.5,4.5 0 0,1 254.5,234 H245.5 A4.5,4.5 0 0,1 241,229.5 V220.5 A4.5,4.5 0 0,1 245.5,216 Z" />
+        </group>
+        <group android:pivotX="280" android:pivotY="225" android:rotation="45">
+            <path
+                android:fillColor="#FF2A5244"
+                android:pathData="M275.5,216 H284.5 A4.5,4.5 0 0,1 289,220.5 V229.5 A4.5,4.5 0 0,1 284.5,234 H275.5 A4.5,4.5 0 0,1 271,229.5 V220.5 A4.5,4.5 0 0,1 275.5,216 Z" />
+        </group>
+        <group android:pivotX="158" android:pivotY="303" android:rotation="45">
+            <path
+                android:fillColor="#FF2A5244"
+                android:pathData="M153.5,294 H162.5 A4.5,4.5 0 0,1 167,298.5 V307.5 A4.5,4.5 0 0,1 162.5,312 H153.5 A4.5,4.5 0 0,1 149,307.5 V298.5 A4.5,4.5 0 0,1 153.5,294 Z" />
+        </group>
+    </group>
+</vector>

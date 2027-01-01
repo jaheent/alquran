@@ -8,6 +8,13 @@
 
 # Al-Quran
 
+<p align="center">
+  <img src="docs/screenshots/home-dark.png" alt="Home (Dark)" width="23%">
+  <img src="docs/screenshots/surahs-dark.png" alt="Surahs (Dark)" width="23%">
+  <img src="docs/screenshots/home-light.png" alt="Home (Light)" width="23%">
+  <img src="docs/screenshots/surahs-light.png" alt="Surahs (Light)" width="23%">
+</p>
+
 Calm, offline-first Quran reader, recitation player, Sahihayn Hadith reader, and Ponder notes app for Android.
 
 <p>

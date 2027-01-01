@@ -25,6 +25,12 @@ Calm, offline-first Quran reader, recitation player, Sahihayn Hadith reader, and
   <img src="https://img.shields.io/badge/Android-8.0%2B-4F615A" alt="Android 8.0+">
 </p>
 
+<p>
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=alquran">
+    <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="54">
+  </a>
+</p>
+
 ---
 
 ## Get App

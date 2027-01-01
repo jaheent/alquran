@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import com.quran.space.ui.components.AlQuranIcons
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.aspectRatio
@@ -463,15 +465,24 @@ internal fun SurahReaderScreen(
                                                         Canvas(modifier = Modifier.matchParentSize()) {
                                                             val w = size.width
                                                             val h = size.height
-                                                            ayahPolys.forEach { pts ->
-                                                                if (pts.size >= 3) {
-                                                                    val p = androidx.compose.ui.graphics.Path()
-                                                                    p.moveTo(pts[0].first * w, pts[0].second * h)
-                                                                    for (k in 1 until pts.size) {
-                                                                        p.lineTo(pts[k].first * w, pts[k].second * h)
+                                                            val cornerPx = 10.dp.toPx()
+                                                            val paint = android.graphics.Paint().apply {
+                                                                isAntiAlias = true
+                                                                style = android.graphics.Paint.Style.FILL
+                                                                color = washColor.toArgb()
+                                                                pathEffect = android.graphics.CornerPathEffect(cornerPx)
+                                                            }
+                                                            drawContext.canvas.nativeCanvas.let { nc ->
+                                                                ayahPolys.forEach { pts ->
+                                                                    if (pts.size >= 3) {
+                                                                        val p = android.graphics.Path()
+                                                                        p.moveTo(pts[0].first * w, pts[0].second * h)
+                                                                        for (k in 1 until pts.size) {
+                                                                            p.lineTo(pts[k].first * w, pts[k].second * h)
+                                                                        }
+                                                                        p.close()
+                                                                        nc.drawPath(p, paint)
                                                                     }
-                                                                    p.close()
-                                                                    drawPath(p, color = washColor)
                                                                 }
                                                             }
                                                         }

@@ -675,7 +675,7 @@ internal fun SettingsSheet(
                         .border(1.dp, palette.glassBorder, CircleShape)
                         .jellyClickable {
                             val mailUri = Uri.parse(
-                                "mailto:jaheenatwork@gmail.com?subject=" + Uri.encode("Al-Quran App Feedback"),
+                                "mailto:jaheen.built@gmail.com?subject=" + Uri.encode("Al-Quran App Feedback"),
                             )
                             val sendTo = Intent(Intent.ACTION_SENDTO, mailUri)
                             runCatching { context.startActivity(sendTo) }

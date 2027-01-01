@@ -602,13 +602,16 @@ internal fun HadithReaderScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    if (hadith.hadithInBook != null && hadith.hadithInBook > 0) {
-                        Text(
-                            text = "In-book #${hadith.hadithInBook}",
-                            color = palette.dimInk,
-                            fontSize = 11.sp,
-                        )
+                    val numSummary = if (hadith.hadithInBook != null && hadith.hadithInBook > 0) {
+                        "Global #${hadith.numberLabel} · Book #${hadith.hadithInBook}"
+                    } else {
+                        "Global #${hadith.numberLabel}"
                     }
+                    Text(
+                        text = numSummary,
+                        color = palette.dimInk,
+                        fontSize = 11.sp,
+                    )
                 }
             }
         }

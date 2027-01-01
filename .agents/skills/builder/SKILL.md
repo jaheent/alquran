@@ -112,9 +112,11 @@ Run existing JVM unit tests (`./gradlew testDebugUnitTest`) before or with the b
    - If 0 devices: notify and skip install.
    - If >1 devices: list serials and ask which device.
    - If 1 device:
+     - **Debug package:** `com.alquran.space.debug` (`Al-Quran Debug`, installs side-by-side with release).
+     - **Release package:** `com.alquran.space` (`Al-Quran`).
      ```bash
      adb -s <serial> install -r <apk-path> && \
-     adb -s <serial> shell monkey -p com.alquran.space -c android.intent.category.LAUNCHER 1
+     adb -s <serial> shell monkey -p <pkg> -c android.intent.category.LAUNCHER 1
      ```
    - Smoke log check: inspect recent `logcat` after launch for
      `FATAL EXCEPTION` / `AndroidRuntime` crashes (e.g.
@@ -135,10 +137,11 @@ Run existing JVM unit tests (`./gradlew testDebugUnitTest`) before or with the b
 - On `release` build: tag `## vX.Y — YYYY-MM-DD`, bump `versionName` (start `0.1`, increment `.1`, `0.9` → `1.0` unless user says otherwise) and increment `versionCode`.
 - On **`rebuild`** (e.g. `rebuild release`, `rebuild debug`): **do not** bump `versionName`, `versionCode`, or create a new version header in `CHANGELOG.md` — rebuild the current version in place.
 
-## 7. Release Types
+## 7. Debug vs Release & Signing
 
-Two release tracks:
-1. **GitHub release (current default):** Keep using the debug keystore (`signingConfigs.getByName("debug")`) for sideloading and GitHub Releases.
-2. **Play Store release (not enabled yet):** Once the user decides to ship to Play Store, configure a real release keystore. After that, every `release` build produces **both** outputs:
-   - 1 for GitHub
-   - 1 for Play Store
+Both tracks install side-by-side on the same phone:
+1. **Debug:** `com.alquran.space.debug`, `versionNameSuffix = "-debug"`, app label **`Al-Quran Debug`**, signed with the Android debug keystore.
+2. **Release (GitHub & Play Store):** `com.alquran.space`, app label **`Al-Quran`**, signed via `android/keystore.properties` (`signingConfigs.findByName("release")`, no debug keystore fallback).
+
+- **Pre-build check (release only):** Confirm `test -f android/keystore.properties` before running `assembleRelease` (never read/print passwords) so Gradle doesn't emit an unsigned APK.
+- **Git safety:** `/android/keystore.properties`, `*.jks`, and `*.keystore` are git-ignored — never stage or commit them.

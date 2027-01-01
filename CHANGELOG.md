@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v1.0 — 2027-01-01
+
+### Add
+- Signed release build ready for both GitHub and Play Store.
+- Debug app now installs side by side as Al-Quran Debug.
+- Hadith card footer now shows both global and book numbers.
+- Smoother rounded ayah highlight on Madani pages.
+
+### Fix
+- Surah list remembers scroll position when coming back from reading.
+- Updated feedback email address in Settings.
+
 ## v0.9 — 2027-01-01
 
 ### Add

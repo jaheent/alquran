@@ -285,6 +285,7 @@ fun QuranSpaceApp(
     var recDeleteRefresh by remember { mutableIntStateOf(0) }
     var reciterQuery by remember { mutableStateOf("") }
     var sharedPages by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    val surahListState = rememberLazyListState()
     var lastReadSurah by remember { mutableIntStateOf(journalRepository.getLastReadSurah()) }
     var bookmarks by remember { mutableStateOf(journalRepository.getBookmarks()) }
     var bookmarkPins by remember { mutableStateOf(journalRepository.getBookmarkPins()) }
@@ -895,6 +896,7 @@ fun QuranSpaceApp(
                         glassOpacity = glassOpacity,
                         rimGlow = rimGlow,
                         surahs = surahs,
+                        listState = surahListState,
                         onPickSurah = ::openSurah,
                     )
 
@@ -2882,10 +2884,10 @@ private fun QuranSurahListScreen(
     glassOpacity: Float,
     rimGlow: Boolean,
     surahs: List<SurahMeta>,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onPickSurah: (Int) -> Unit,
 ) {
     val grouped = remember(surahs) { surahs.groupBy { it.juzStart }.toSortedMap() }
-    val listState = rememberLazyListState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(

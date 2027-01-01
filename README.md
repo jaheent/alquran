@@ -1,92 +1,85 @@
-# Quran_Analysis
+<div align="center">
 
-Local Quran study, morphology/root analysis, classical tafsir, DuckDB analytics, notes, and cross-reference workspace.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/emblem-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/emblem-light.svg">
+  <img src="docs/emblem-light.svg" alt="Al-Quran emblem" width="120">
+</picture>
+
+# Al-Quran
+
+Calm, offline-first Quran reader, recitation player, Sahihayn Hadith reader, and Ponder notes app for Android.
+
+<p>
+  <a href="https://github.com/jaheent/alquran/releases/latest">
+    <img src="https://img.shields.io/github/v/release/jaheent/alquran?color=2F6B55&label=latest" alt="Latest release">
+  </a>
+  <img src="https://img.shields.io/badge/APK-5.9%20MB-2A5244" alt="APK size">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-4F615A" alt="Android 8.0+">
+</p>
+
+---
+
+## Get App
+
+Grab latest APK from [Releases](https://github.com/jaheent/alquran/releases/latest).
+
+**Tiny install:** 5.9 MB universal APK (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).<br>
+**Offline first:** Arabic Quran + Sahih International built in. Rest downloads only when you want it.
+
+</div>
+
+---
+
+## What Inside
+
+- **Quran Reader** — Madani 1441H page pack (optional), Uthmani text, Tajweed colors, multiple Arabic fonts, extra translations, bookmarks, and Madani page pins.
+- **Recitation** — Background playback, lock-screen controls, featured + searchable reciters, ayah timing follow-along, repeat modes, offline surah/reciter downloads, and compact **Switch** pill when swiping surahs.
+- **Hadith** — Sahih al-Bukhari & Sahih Muslim (one-time 13.6 MB download), Arabic toggle, extra languages, search, and long-press card bookmarks.
+- **Ponder** — Quiet reading studies.
+- **Design** — Sundus & Fiddah palette (Light & Dark), floating glass bottom bar, landscape side rail, tactile jelly press feel.
+
+---
+
+## Build App
+
+```bash
+cd android
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+Release builds use GitHub release track (debug keystore for sideloading). See [CHANGELOG.md](CHANGELOG.md) for version notes.
+
+---
+
+## Study Workspace
+
+Local Python tools in `External/` for tadabbur, tafsir, root/morphology lookups, and DuckDB analytics.
+
+```bash
+python3 External/quran_tool.py ayah 2:255
+python3 External/quran_tool.py root "رحم" --limit 5
+python3 External/quran_tool.py tafsir 94:5 --source ibn_kathir --chars 0
+python3 External/quran_tool.py hadith-search "Fatiha" --book all --limit 5
+python3 External/analyze.py links 2:255 --limit 8
+```
+
+---
 
 ## Data Sources
-- **Arabic:** `quran-uthmani` (Hafs Uthmani script, 114 surahs, 6,236 ayahs) from `api.alquran.cloud`
-- **English Translations:** `en.sahih` (Sahih International, 6,236) and `en.pickthall` (Pickthall, 6,236) from `api.alquran.cloud`
-- **Morphology & Roots:** `mustafa0x/quran-morphology` (130,030 segments, 1,651 unique roots, 77,429 words)
-- **Revelation Order & Metadata:** `api.quran.com/api/v4/chapters`
-- **Classical Tafsirs (`spa5k/tafsir_api`):**
-  - `ibn_kathir_en` — Tafsir Ibn Kathir (6,236 entries)
-  - `maarif_en` — Maarif-ul-Quran (6,236 entries)
-  - `jalalayn_en` — Tafsir Al-Jalalayn (6,236 entries)
-  - `asbab_en` — Asbab al-Nuzul by Al-Wahidi (592 entries)
-  - `saadi_ar` — Tafsir As-Sa'di, Arabic original (`ar-tafsir-as-saadi`)
-- **Authentic Hadith (*Sahihayn*, `fawazahmed0/hadith-api`):**
-  - `bukhari` — Sahih al-Bukhari (7,580 AR + EN)
-  - `muslim` — Sahih Muslim (7,360 AR + EN)
 
-*Notes:*
-- King Fahd Complex 1441H print-edition page/line-break layout is vector SVG artwork, separate from the Unicode text used here.
-- `api.quran.com` metadata classifies Surah 55 (Ar-Rahman) as Medinan.
+- **Quran text & translations:** `api.alquran.cloud` (`quran-uthmani`, `en.sahih`, `en.pickthall`)
+- **Morphology & roots:** `mustafa0x/quran-morphology`
+- **Metadata:** `api.quran.com/api/v4/chapters`
+- **Classical tafsir:** `spa5k/tafsir_api` (Ibn Kathir, Maarif-ul-Quran, Al-Jalalayn, Asbab al-Nuzul, As-Sa'di)
+- **Hadith:** `fawazahmed0/hadith-api` (Sahih al-Bukhari & Sahih Muslim)
+- **On-demand app packs:** [jaheent/alqurandata](https://github.com/jaheent/alqurandata)
 
-## Rebuild Data & Databases
-`data/` is git-ignored because `data/quran.db` exceeds GitHub's 100 MB file limit. Rebuild everything on any machine with:
+---
 
-```bash
-mkdir -p data
-curl -sS https://api.alquran.cloud/v1/quran/quran-uthmani -o data/quran_uthmani.json
-curl -sS https://api.alquran.cloud/v1/quran/en.sahih -o data/quran_en_sahih.json
-python3 -m pip install duckdb
-python3 fetch_extra_data.py
-python3 fetch_more_sources.py
-python3 build_db.py
-python3 build_deep_db.py
-python3 load_more_sources.py
-python3 load_hadith.py
-python3 build_quran_map.py
-python3 build_journal.py
-trail build
-```
+<div align="center">
 
-## Study & Analysis CLI (`quran_tool.py` — SQLite)
-```bash
-python3 quran_tool.py ayah 2:255
-python3 quran_tool.py compare 112:2
-python3 quran_tool.py surah 108
-python3 quran_tool.py search "with hardship" --limit 5
-python3 quran_tool.py word "رحم" --limit 5
-python3 quran_tool.py root "رحم" --limit 5
-python3 quran_tool.py tafsir 94:5 --source ibn_kathir --chars 0
-python3 quran_tool.py tafsir 112:1 --source asbab
-python3 quran_tool.py tafsir 112:2 --source jalalayn
-python3 quran_tool.py tafsir 1:1 --source maarif
-python3 quran_tool.py tafsir 112:2 --source saadi --chars 0
-python3 quran_tool.py tafsir-search "patience"
-python3 quran_tool.py hadith bukhari 1
-python3 quran_tool.py hadith-search "Fatiha" --book all --limit 5
-python3 quran_tool.py topic
-python3 quran_tool.py note add 2:255 "Reflection here" --title "Ayat al-Kursi" --tags tawhid
-python3 quran_tool.py reflect add "..." --ayah 94:5 --theme sabr --action-item "..."
-python3 quran_tool.py xref add 2:153 2:45 --rel parallel --note "Patience and prayer"
-python3 quran_tool.py export json > notes_backup.json
-python3 quran_tool.py export md
-```
+*Made for calm study and reflection.*
 
-## Analytics CLI (`analyze.py` — DuckDB)
-```bash
-python3 analyze.py overview
-python3 analyze.py contrast --min-count 30 --limit 10
-python3 analyze.py cooccur "رحم" --limit 10
-python3 analyze.py timeline --limit 20
-python3 analyze.py rare 112
-python3 analyze.py echo 112 --window 1
-python3 analyze.py links 2:255 --limit 8
-python3 analyze.py grammar 1:5
-python3 analyze.py sql "SELECT root, total_occurrences FROM roots ORDER BY 2 DESC LIMIT 10"
-```
-
-## Key Reference Files
-- `journal/entries.json` — Git-tracked source of truth for topic-grouped Tadabbur Journal entries.
-- `build_journal.py` — Compiles `journal/entries.json` + verbatim ayahs from `data/quran.db` into `Quran_Analysis.html` (AGY dark green theme, true RTL large Arabic).
-- `quran_map.md` — Generated whole-Quran Arabic study map (all 114 surahs, top roots, co-occurrence clusters, Meccan/Medinan shifts, chronological revelation order).
-- `AGENTS.md` — Trail repo instructions plus Bahith study preferences (picked up across platforms).
-- `Quran_Analysis.html` — Topic-grouped Tadabbur Journal (generated by `build_journal.py`).
-
-## Back Up Personal Data
-Custom notes, reflections, and cross-references live inside `data/quran.db` (ignored by git). Export them before switching VMs:
-
-```bash
-python3 quran_tool.py export json > notes_backup.json
-```
+</div>

@@ -15,6 +15,12 @@ enum class RecitationMode(val label: String) {
     AYAH_BY_AYAH("Ayah-by-Ayah"),
 }
 
+data class AyahTiming(
+    val ayah: Int,
+    val fromMs: Long,
+    val toMs: Long,
+)
+
 data class Reciter(
     val id: String,
     val nameEn: String,
@@ -23,10 +29,12 @@ data class Reciter(
     val surahServerUrl: String? = null, // e.g. "https://server8.mp3quran.net/afs/"
     val ayahEditionId: String? = null,  // e.g. "ar.alafasy"
     val ayahBitrate: Int = 128,
+    val quranComId: Int? = null,        // Quran.com v4 chapter_recitations ID for paired MP3 + ayah timestamps
     val featured: Boolean = false,
 ) {
-    val supportsFullSurah: Boolean get() = !surahServerUrl.isNullOrBlank()
+    val supportsFullSurah: Boolean get() = !surahServerUrl.isNullOrBlank() || quranComId != null
     val supportsAyahByAyah: Boolean get() = !ayahEditionId.isNullOrBlank()
+    val supportsTimings: Boolean get() = quranComId != null
     val modeLabel: String
         get() = when {
             supportsFullSurah && supportsAyahByAyah -> "Both"
@@ -51,8 +59,71 @@ class RecitationRepository(context: Context) {
     private fun surahFile(reciterId: String, surah: Int): File =
         File(File(dir, reciterId.replace('/', '_')), "%03d.mp3".format(surah))
 
+    private fun timingsFile(reciterId: String, surah: Int): File =
+        File(File(File(dir, reciterId.replace('/', '_')), "timings"), "%03d.json".format(surah))
+
+    fun loadSurahTimings(reciterId: String, surah: Int): List<AyahTiming> {
+        val file = timingsFile(reciterId, surah)
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(file.readText())
+            List(arr.length()) { i ->
+                val row = arr.getJSONArray(i)
+                AyahTiming(
+                    ayah = row.getInt(0),
+                    fromMs = row.getLong(1),
+                    toMs = row.getLong(2),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private suspend fun fetchTimingsAndAudioUrl(reciter: Reciter, surah: Int): String? = withContext(Dispatchers.IO) {
+        val qId = reciter.quranComId ?: return@withContext null
+        var conn: HttpURLConnection? = null
+        try {
+            val url = "https://api.quran.com/api/v4/chapter_recitations/$qId/$surah?segments=true"
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", "AlQuranAndroid/1.0")
+            }
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }
+            val audioFile = JSONObject(raw).getJSONObject("audio_file")
+            val audioUrl = audioFile.optString("audio_url", "").takeIf { it.isNotBlank() }
+            val ts = audioFile.optJSONArray("timestamps")
+            if (ts != null && ts.length() > 0) {
+                val compact = org.json.JSONArray()
+                for (i in 0 until ts.length()) {
+                    val item = ts.getJSONObject(i)
+                    val ayahNum = item.optString("verse_key", "").substringAfter(':').toIntOrNull() ?: continue
+                    val row = org.json.JSONArray()
+                        .put(ayahNum)
+                        .put(item.optLong("timestamp_from", 0L))
+                        .put(item.optLong("timestamp_to", 0L))
+                    compact.put(row)
+                }
+                val dest = timingsFile(reciter.id, surah)
+                dest.parentFile?.mkdirs()
+                dest.writeText(compact.toString())
+            }
+            audioUrl
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed fetching timings for ${reciter.id} surah $surah", t)
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun ayahFile(reciterId: String, globalAyah: Int): File =
+        File(File(dir, "${reciterId.replace('/', '_')}_ayah"), "$globalAyah.mp3")
+
     fun isSurahDownloaded(reciterId: String, surah: Int): Boolean =
         surahFile(reciterId, surah).let { it.exists() && it.length() > 10_000 }
+
+    fun isAyahDownloaded(reciterId: String, globalAyah: Int): Boolean =
+        ayahFile(reciterId, globalAyah).let { it.exists() && it.length() > 2_000 }
 
     fun downloadedSurahs(reciterId: String): Set<Int> {
         val recDir = File(dir, reciterId.replace('/', '_'))
@@ -64,37 +135,166 @@ class RecitationRepository(context: Context) {
             .orEmpty()
     }
 
+    fun downloadedAyahCount(reciterId: String): Int {
+        val recDir = File(dir, "${reciterId.replace('/', '_')}_ayah")
+        if (!recDir.exists()) return 0
+        return recDir.listFiles()?.count { it.name.endsWith(".mp3") && it.length() > 2_000 } ?: 0
+    }
+
+    fun downloadedBytes(reciterId: String, mode: RecitationMode): Long {
+        val folderName = if (mode == RecitationMode.AYAH_BY_AYAH) {
+            "${reciterId.replace('/', '_')}_ayah"
+        } else {
+            reciterId.replace('/', '_')
+        }
+        val recDir = File(dir, folderName)
+        if (!recDir.exists()) return 0L
+        val mp3Bytes = recDir.listFiles()?.filter { it.name.endsWith(".mp3") }?.sumOf { it.length() } ?: 0L
+        val timingBytes = File(recDir, "timings").listFiles()?.sumOf { it.length() } ?: 0L
+        return mp3Bytes + timingBytes
+    }
+
+    fun sizeLabel(reciter: Reciter, mode: RecitationMode): String {
+        val bytes = downloadedBytes(reciter.id, mode)
+        if (bytes > 50_000L && isReciterReadyOffline(reciter, mode)) {
+            val mb = bytes / (1024.0 * 1024.0)
+            return if (mb >= 1024.0) "%.1f GB".format(mb / 1024.0) else "%.0f MB".format(mb)
+        }
+        // Approximate offline total (~16.5 hrs average tilawah)
+        val estMb = if (mode == RecitationMode.AYAH_BY_AYAH) {
+            ((reciter.ayahBitrate.coerceAtLeast(32) * 59_400.0) / 8.0 / 1024.0).toInt()
+        } else {
+            620
+        }
+        return if (estMb >= 1024) "~%.1f GB".format(estMb / 1024.0) else "~$estMb MB"
+    }
+
+    fun isReciterReadyOffline(reciter: Reciter, mode: RecitationMode): Boolean =
+        if (mode == RecitationMode.AYAH_BY_AYAH) {
+            reciter.supportsAyahByAyah && downloadedAyahCount(reciter.id) >= 6236
+        } else {
+            reciter.supportsFullSurah && downloadedSurahs(reciter.id).size >= 114
+        }
+
+    /** Offline-only URI: returns local file only (zero streaming, zero buffering). */
     fun surahPlayableUri(reciter: Reciter, surah: Int): Uri? {
         val local = surahFile(reciter.id, surah)
-        if (local.exists() && local.length() > 10_000) return Uri.fromFile(local)
-        val base = reciter.surahServerUrl?.trimEnd('/') ?: return null
-        return Uri.parse("$base/${"%03d".format(surah)}.mp3")
+        return if (local.exists() && local.length() > 10_000) Uri.fromFile(local) else null
     }
 
+    /** Offline-only URI: returns local file only (zero streaming, zero buffering). */
     fun ayahPlayableUri(reciter: Reciter, globalAyahNumber: Int): Uri? {
-        val edition = reciter.ayahEditionId?.takeIf { it.isNotBlank() } ?: return null
-        return Uri.parse("https://cdn.islamic.network/quran/audio/${reciter.ayahBitrate}/$edition/$globalAyahNumber.mp3")
+        val local = ayahFile(reciter.id, globalAyahNumber)
+        return if (local.exists() && local.length() > 2_000) Uri.fromFile(local) else null
     }
 
-    suspend fun downloadSurah(reciter: Reciter, surah: Int): Boolean = withContext(Dispatchers.IO) {
-        val base = reciter.surahServerUrl?.trimEnd('/') ?: return@withContext false
+    suspend fun downloadAyah(reciter: Reciter, globalAyahNumber: Int): Boolean = withContext(Dispatchers.IO) {
+        val edition = reciter.ayahEditionId?.takeIf { it.isNotBlank() } ?: return@withContext false
+        val dest = ayahFile(reciter.id, globalAyahNumber)
+        if (dest.exists() && dest.length() > 2_000) return@withContext true
+        dest.parentFile?.mkdirs()
+        val tmp = File(dest.parentFile, "${dest.name}.tmp")
+        var conn: HttpURLConnection? = null
+        try {
+            val url = "https://cdn.islamic.network/quran/audio/${reciter.ayahBitrate}/$edition/$globalAyahNumber.mp3"
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 45_000
+                setRequestProperty("User-Agent", "AlQuranAndroid/1.0")
+            }
+            conn.inputStream.use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }
+            if (tmp.length() > 2_000 && tmp.renameTo(dest)) true else {
+                tmp.delete()
+                false
+            }
+        } catch (t: Throwable) {
+            tmp.delete()
+            Log.w(TAG, "Failed downloading ayah $globalAyahNumber for ${reciter.id}", t)
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /** Downloads all 114 surahs (Gapless) or all 6,236 ayahs (Gap) offline. */
+    suspend fun downloadAllOffline(
+        reciter: Reciter,
+        mode: RecitationMode,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (mode == RecitationMode.FULL_SURAH) {
+            val total = 114
+            var done = downloadedSurahs(reciter.id).size
+            onProgress(done, total)
+            for (s in 1..total) {
+                if (isSurahDownloaded(reciter.id, s)) continue
+                val ok = downloadSurah(reciter, s)
+                if (!ok) return@withContext false
+                done++
+                onProgress(done, total)
+            }
+            true
+        } else {
+            val total = 6236
+            var done = downloadedAyahCount(reciter.id)
+            onProgress(done, total)
+            for (g in 1..total) {
+                if (isAyahDownloaded(reciter.id, g)) continue
+                val ok = downloadAyah(reciter, g)
+                if (!ok) return@withContext false
+                done++
+                if (done % 10 == 0 || done == total) onProgress(done, total)
+            }
+            true
+        }
+    }
+
+    suspend fun downloadSurah(
+        reciter: Reciter,
+        surah: Int,
+        onBytes: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
+    ): Boolean = withContext(Dispatchers.IO) {
+        val pairedUrl = if (reciter.quranComId != null) fetchTimingsAndAudioUrl(reciter, surah) else null
+        val downloadUrl = pairedUrl ?: reciter.surahServerUrl?.trimEnd('/')?.let { "$it/${"%03d".format(surah)}.mp3" }
+            ?: return@withContext false
         val dest = surahFile(reciter.id, surah)
         dest.parentFile?.mkdirs()
         val tmp = File(dest.parentFile, "${dest.name}.tmp")
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL("$base/${"%03d".format(surah)}.mp3").openConnection() as HttpURLConnection).apply {
+            conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 60_000
                 setRequestProperty("User-Agent", "AlQuranAndroid/1.0")
             }
-            conn.inputStream.use { input -> tmp.outputStream().use { out -> input.copyTo(out) } }
+            val totalBytes = conn.contentLengthLong
+            var readTotal = 0L
+            val buf = ByteArray(16 * 1024)
+            conn.inputStream.use { input ->
+                tmp.outputStream().use { out ->
+                    while (true) {
+                        kotlinx.coroutines.currentCoroutineContext().let { ctx ->
+                            if (!ctx[kotlinx.coroutines.Job]?.isActive.let { it != false }) {
+                                throw kotlinx.coroutines.CancellationException()
+                            }
+                        }
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        readTotal += n
+                        onBytes(readTotal, totalBytes)
+                    }
+                }
+            }
             if (tmp.length() > 10_000 && tmp.renameTo(dest)) {
                 true
             } else {
                 tmp.delete()
                 false
             }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            tmp.delete()
+            throw ce
         } catch (t: Throwable) {
             tmp.delete()
             Log.w(TAG, "Failed downloading surah $surah for ${reciter.id}", t)
@@ -106,6 +306,16 @@ class RecitationRepository(context: Context) {
 
     suspend fun deleteSurah(reciterId: String, surah: Int) = withContext(Dispatchers.IO) {
         surahFile(reciterId, surah).delete()
+    }
+
+    suspend fun deleteOfflinePack(reciterId: String, mode: RecitationMode) = withContext(Dispatchers.IO) {
+        val folderName = if (mode == RecitationMode.AYAH_BY_AYAH) {
+            "${reciterId.replace('/', '_')}_ayah"
+        } else {
+            reciterId.replace('/', '_')
+        }
+        val recDir = File(dir, folderName)
+        if (recDir.exists()) recDir.deleteRecursively()
     }
 
     /** Returns featured 6 Qaris followed by the cached/live full catalog for both modes. */
@@ -211,6 +421,7 @@ class RecitationRepository(context: Context) {
                 style = "Murattal",
                 surahServerUrl = "https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/",
                 ayahEditionId = "ar.alafasy",
+                quranComId = 7,
                 featured = true,
             ),
             Reciter(
@@ -220,6 +431,7 @@ class RecitationRepository(context: Context) {
                 style = "Murattal",
                 surahServerUrl = "https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/",
                 ayahEditionId = "ar.husary",
+                quranComId = 6,
                 featured = true,
             ),
             Reciter(
@@ -230,6 +442,7 @@ class RecitationRepository(context: Context) {
                 surahServerUrl = "https://download.quranicaudio.com/quran/abdul_basit_murattal/",
                 ayahEditionId = "ar.abdulbasitmurattal",
                 ayahBitrate = 192,
+                quranComId = 2,
                 featured = true,
             ),
             Reciter(
@@ -257,6 +470,7 @@ class RecitationRepository(context: Context) {
                 style = "Murattal",
                 surahServerUrl = "https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee/",
                 ayahEditionId = "ar.minshawi",
+                quranComId = 9,
                 featured = true,
             ),
         )

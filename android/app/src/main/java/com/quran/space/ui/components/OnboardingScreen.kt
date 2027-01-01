@@ -124,6 +124,8 @@ fun OnboardingScreen(
     var selectedToDownload by remember { mutableStateOf<Set<String>>(emptySet()) }
     var catalogQuery by remember { mutableStateOf("") }
     var madaniDone by remember { mutableIntStateOf(madaniPack.countDownloaded()) }
+    var madaniPhase by remember { mutableStateOf("pages") } // pages | arranging
+    var madaniJsonDone by remember { mutableIntStateOf(0) }
     var downloadPhase by remember { mutableStateOf("idle") } // idle | running | error | done
     var downloadNote by remember { mutableStateOf("") }
     var downloadError by remember { mutableStateOf<String?>(null) }
@@ -141,8 +143,19 @@ fun OnboardingScreen(
         downloadError = null
         scope.launch {
             if (!madaniPack.isComplete()) {
+                madaniPhase = "pages"
+                madaniJsonDone = 0
                 downloadNote = "Madani 1441H Mushaf"
-                val ok = madaniPack.downloadAll(sharedPages) { done, _ ->
+                val ok = madaniPack.downloadAll(
+                    sharedPages = sharedPages,
+                    onPhaseProgress = { phase, done, total ->
+                        madaniPhase = phase
+                        madaniJsonDone = done
+                        if (phase == "arranging") {
+                            downloadNote = "Verifying & arranging ayah positions… ($done / $total)"
+                        }
+                    },
+                ) { done, _ ->
                     madaniDone = done
                 }
                 if (!ok) {
@@ -150,9 +163,11 @@ fun OnboardingScreen(
                     downloadError = "Download paused at $madaniDone / ${MadaniPackManager.TOTAL_PAGES}. Check connection and retry."
                     return@launch
                 }
+                madaniPhase = "pages"
                 madaniDone = MadaniPackManager.TOTAL_PAGES
                 onMadaniComplete()
             } else {
+                madaniPhase = "pages"
                 madaniDone = MadaniPackManager.TOTAL_PAGES
                 onMadaniComplete()
             }
@@ -188,19 +203,18 @@ fun OnboardingScreen(
         }
     }
 
-    BackHandler(enabled = step in 1..7) {
+    BackHandler(enabled = step in 1..6) {
         when {
-            step == 4 -> step = 2
-            step in 1..6 -> step -= 1
-            step == 7 && downloadPhase == "error" -> step = 6
+            step in 1..5 -> step -= 1
+            step == 6 && downloadPhase == "error" -> step = 5
         }
     }
 
     LaunchedEffect(step) {
-        if (step == 6 && translationCatalog.size <= 1 && !catalogLoading) {
+        if (step == 5 && translationCatalog.size <= 1 && !catalogLoading) {
             onLoadCatalog()
         }
-        if (step == 7 && downloadPhase == "idle") {
+        if (step == 6 && downloadPhase == "idle") {
             startDownloads()
         }
     }
@@ -220,7 +234,7 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                for (i in 1..7) {
+                for (i in 1..6) {
                     val active = i == step
                     val past = i < step
                     Box(
@@ -339,7 +353,7 @@ fun OnboardingScreen(
                     title = "Mushaf Paper",
                     subtitle = "Choose the reading surface for surahs.",
                     primaryLabel = "Next",
-                    onPrimary = { step = 4 },
+                    onPrimary = { step = 3 },
                     showBack = true,
                     onBack = { step = 1 },
                 ) {
@@ -387,61 +401,13 @@ fun OnboardingScreen(
                     }
                 }
 
-                // 3. Arabic Font
+                // 3. Text Sizes
                 3 -> StepShell(
-                    palette = palette,
-                    title = "Arabic Font",
-                    subtitle = "Pick the script that feels easiest on your eyes.",
-                    primaryLabel = "Next",
-                    onPrimary = { step = 4 },
-                    showBack = true,
-                    onBack = { step = 2 },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ArabicFont.entries.forEach { opt ->
-                            val selected = opt == arabicFont
-                            val fam = remember(opt) { opt.toFontFamily() }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .vellumSurface(palette, RoundedCornerShape(16.dp), strong = selected)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) palette.accent else palette.divider,
-                                        shape = RoundedCornerShape(16.dp),
-                                    )
-                                    .clickable { onSelectFont(opt) }
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = opt.label,
-                                    color = if (selected) palette.accentText else palette.arabicInk,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                    Text(
-                                        text = "بِسْمِ ٱللَّهِ",
-                                        color = palette.arabicInk,
-                                        fontFamily = fam,
-                                        fontSize = 22.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Text Sizes
-                4 -> StepShell(
                     palette = palette,
                     title = "Text Sizes",
                     subtitle = "Set comfortable defaults for Arabic and translation.",
                     primaryLabel = "Next",
-                    onPrimary = { step = 5 },
+                    onPrimary = { step = 4 },
                     showBack = true,
                     onBack = { step = 2 },
                 ) {
@@ -476,15 +442,15 @@ fun OnboardingScreen(
                     )
                 }
 
-                // 5. Tajweed
-                5 -> StepShell(
+                // 4. Tajweed
+                4 -> StepShell(
                     palette = palette,
                     title = "Tajweed Colors",
                     subtitle = "Color-coded pronunciation rules (uses Scheherazade).",
                     primaryLabel = "Next",
-                    onPrimary = { step = 6 },
+                    onPrimary = { step = 5 },
                     showBack = true,
-                    onBack = { step = 4 },
+                    onBack = { step = 3 },
                 ) {
                     AyahPreviewCard(
                         paperColors = paperColors,
@@ -522,20 +488,20 @@ fun OnboardingScreen(
                     }
                 }
 
-                // 6. Optional Translations picker (full catalog + search + Skip)
-                6 -> StepShell(
+                // 5. Optional Translations picker (full catalog + search + Skip)
+                5 -> StepShell(
                     palette = palette,
                     title = "Translations",
                     subtitle = "Sahih International is already built in. Optionally add more now.",
                     primaryLabel = if (selectedToDownload.isEmpty()) "Continue to Download" else "Download (${selectedToDownload.size} + Mushaf)",
-                    onPrimary = { step = 7 },
+                    onPrimary = { step = 6 },
                     secondaryLabel = "Skip translations",
                     onSecondary = {
                         selectedToDownload = emptySet()
-                        step = 7
+                        step = 6
                     },
                     showBack = true,
-                    onBack = { step = 5 },
+                    onBack = { step = 4 },
                     fillContent = true,
                 ) {
                     val alreadyIds = downloadedEditions.map { it.id }.toSet() + activeTranslations
@@ -600,7 +566,7 @@ fun OnboardingScreen(
 
                     if (catalogLoading && filtered.isEmpty()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("Loading translation catalog…", color = palette.dimInk, fontSize = 13.sp)
+                            Text("Loading translations…", color = palette.dimInk, fontSize = 13.sp)
                         }
                     } else if (filtered.isEmpty()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -668,8 +634,8 @@ fun OnboardingScreen(
                     }
                 }
 
-                // 7. One-time required download with centered geometric spiral
-                7 -> {
+                // 6. One-time required download with centered geometric spiral
+                6 -> {
                     val fraction = (madaniDone.toFloat() / MadaniPackManager.TOTAL_PAGES.toFloat()).coerceIn(0f, 1f)
                     val animFraction by animateFloatAsState(
                         targetValue = fraction,
@@ -690,14 +656,22 @@ fun OnboardingScreen(
                         )
                         Spacer(Modifier.height(28.dp))
                         Text(
-                            text = "${(animFraction * 100).toInt()}%",
+                            text = if (madaniPhase == "arranging") {
+                                "Arranging…"
+                            } else {
+                                "${(animFraction * 100).toInt()}%"
+                            },
                             color = palette.arabicInk,
-                            fontSize = 26.sp,
+                            fontSize = if (madaniPhase == "arranging") 20.sp else 26.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "$madaniDone / ${MadaniPackManager.TOTAL_PAGES} pages",
+                            text = if (madaniPhase == "arranging") {
+                                "Preparing pages · $madaniJsonDone / ${MadaniPackManager.TOTAL_PAGES}"
+                            } else {
+                                "$madaniDone / ${MadaniPackManager.TOTAL_PAGES} pages"
+                            },
                             color = palette.dimInk,
                             fontSize = 13.sp,
                         )

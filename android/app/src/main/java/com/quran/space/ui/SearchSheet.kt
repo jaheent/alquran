@@ -1,47 +1,9 @@
 package com.quran.space.ui
 
-import android.annotation.SuppressLint
-import android.graphics.Color as AndroidColor
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.ui.res.painterResource
-import com.quran.space.R
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import com.quran.space.ui.components.AlQuranIcons
-import com.quran.space.ui.components.DraggableScrollbar
-import com.quran.space.ui.components.LocalJellyPressEnabled
 import com.quran.space.ui.components.jellyClickable
-import com.quran.space.ui.components.jellyPressScale
-import com.quran.space.ui.components.fastGlassRow
-import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,109 +11,39 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import android.app.Activity
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quran.space.data.Ayah
 import com.quran.space.data.Hadith
-import com.quran.space.data.HadithCollection
 import com.quran.space.data.HadithRepository
-import com.quran.space.data.HadithTranslationEdition
-import com.quran.space.data.HadithTranslationManager
-import com.quran.space.data.JournalData
 import com.quran.space.data.JournalEntry
-import com.quran.space.data.JournalRepository
 import com.quran.space.data.JournalTopic
-import com.quran.space.data.MadaniPackManager
-import com.quran.space.data.QuranRepository
-import com.quran.space.data.RecitationController
-import com.quran.space.data.RecitationMode
-import com.quran.space.data.RecitationRepository
-import com.quran.space.data.Reciter
-import com.quran.space.data.TranslationEdition
-import com.quran.space.data.TranslationManager
-import com.quran.space.data.SurahAyah
 import com.quran.space.data.SurahMeta
 import com.quran.space.data.SearchShortcut
 import com.quran.space.data.TranslatedAyahHit
@@ -159,28 +51,8 @@ import com.quran.space.data.TranslatedHadithHit
 import com.quran.space.data.buildMatchSnippet
 import com.quran.space.data.containsArabic
 import com.quran.space.data.highlightMatch
-import com.quran.space.data.normalizeArabic
-import com.quran.space.data.parseSearchShortcut
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.quran.space.ui.components.OnboardingScreen
-import com.quran.space.ui.components.SpaceCanvas
 import com.quran.space.ui.components.glassSurface
-import com.quran.space.ui.components.parseTajweed
-import com.quran.space.ui.components.solidReadingSurface
-import com.quran.space.ui.components.vellumSurface
-import com.quran.space.ui.theme.AccentPreset
-import com.quran.space.ui.theme.ArabicFont
-import com.quran.space.ui.theme.FontScope
-import com.quran.space.ui.theme.MushafPaper
 import com.quran.space.ui.theme.SpacePalette
-import com.quran.space.ui.theme.ThemeMode
-import com.quran.space.ui.theme.TransitionFeel
-import com.quran.space.ui.theme.mushafColorsFor
-import com.quran.space.ui.theme.paletteFor
-import com.quran.space.ui.theme.toFontFamily
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -196,6 +68,8 @@ internal fun SearchSheet(
     excludeQuran: Boolean,
     excludeHadith: Boolean,
     excludePonder: Boolean,
+    hadithInstalled: Boolean = true,
+    onOpenHadithDownload: () -> Unit = {},
     surahHits: List<SurahMeta>,
     ayahHits: List<Ayah>,
     translatedAyahHits: List<TranslatedAyahHit>,
@@ -258,7 +132,7 @@ internal fun SearchSheet(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            "Search literally across Quran, Hadith & Ponder...",
+                            "Search Quran, Hadith & Ponder…",
                             color = palette.dimInk,
                             fontSize = 12.5.sp,
                         )
@@ -302,6 +176,32 @@ internal fun SearchSheet(
 
         if (query.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
+            if (!hadithInstalled && !excludeHadith) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.chipBg)
+                        .border(1.dp, palette.divider, RoundedCornerShape(10.dp))
+                        .jellyClickable(onClick = onOpenHadithDownload)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Hadith library not downloaded",
+                        color = palette.dimInk,
+                        fontSize = 11.5.sp,
+                    )
+                    Text(
+                        text = "Download",
+                        color = palette.accentText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
             val noHits = shortcutHit == null &&
                 surahHits.isEmpty() &&
                 ayahHits.isEmpty() &&

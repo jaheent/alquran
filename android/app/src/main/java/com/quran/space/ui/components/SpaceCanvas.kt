@@ -22,7 +22,6 @@ import com.quran.space.ui.theme.ThemeMode
 @Composable
 fun SpaceCanvas(
     palette: SpacePalette,
-    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isLight = palette.mode == ThemeMode.LIGHT

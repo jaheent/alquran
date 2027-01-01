@@ -1,11 +1,6 @@
 package com.quran.space.ui
 
-import android.annotation.SuppressLint
-import android.graphics.Color as AndroidColor
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -17,11 +12,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
@@ -39,16 +35,17 @@ import com.quran.space.ui.components.DraggableScrollbar
 import com.quran.space.ui.components.LocalJellyPressEnabled
 import com.quran.space.ui.components.jellyClickable
 import com.quran.space.ui.components.jellyPressScale
-import com.quran.space.ui.components.fastGlassRow
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,29 +56,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,7 +74,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,11 +89,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -118,16 +97,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import android.app.Activity
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
@@ -142,7 +114,6 @@ import com.quran.space.data.HadithTranslationManager
 import com.quran.space.data.JournalData
 import com.quran.space.data.JournalEntry
 import com.quran.space.data.JournalRepository
-import com.quran.space.data.JournalTopic
 import com.quran.space.data.MadaniPackManager
 import com.quran.space.data.QuranRepository
 import com.quran.space.data.RecitationController
@@ -151,14 +122,11 @@ import com.quran.space.data.RecitationRepository
 import com.quran.space.data.Reciter
 import com.quran.space.data.TranslationEdition
 import com.quran.space.data.TranslationManager
-import com.quran.space.data.SurahAyah
 import com.quran.space.data.SurahMeta
 import com.quran.space.data.SearchShortcut
 import com.quran.space.data.TranslatedAyahHit
 import com.quran.space.data.TranslatedHadithHit
-import com.quran.space.data.buildMatchSnippet
 import com.quran.space.data.containsArabic
-import com.quran.space.data.highlightMatch
 import com.quran.space.data.normalizeArabic
 import com.quran.space.data.parseSearchShortcut
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -166,8 +134,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.quran.space.ui.components.OnboardingScreen
 import com.quran.space.ui.components.SpaceCanvas
 import com.quran.space.ui.components.glassSurface
-import com.quran.space.ui.components.parseTajweed
-import com.quran.space.ui.components.solidReadingSurface
 import com.quran.space.ui.components.vellumSurface
 import com.quran.space.ui.theme.AccentPreset
 import com.quran.space.ui.theme.ArabicFont
@@ -175,8 +141,6 @@ import com.quran.space.ui.theme.FontScope
 import com.quran.space.ui.theme.MushafPaper
 import com.quran.space.ui.theme.SpacePalette
 import com.quran.space.ui.theme.ThemeMode
-import com.quran.space.ui.theme.TransitionFeel
-import com.quran.space.ui.theme.mushafColorsFor
 import com.quran.space.ui.theme.paletteFor
 import com.quran.space.ui.theme.toFontFamily
 import kotlinx.coroutines.delay
@@ -189,15 +153,23 @@ private sealed interface Route {
         val surahNumber: Int,
         val restoreLastPosition: Boolean = false,
         val initialAyah: Int? = null,
+        val initialPage: Int? = null,
         val followRecitation: Boolean = false,
     ) : Route
     data object HadithCollections : Route
     data class HadithBooks(val collection: String) : Route
-    data class HadithReader(val collection: String, val bookNumber: Int, val initialHadith: Double? = null) : Route
+    data class HadithReader(
+        val collection: String,
+        val bookNumber: Int,
+        val initialHadith: Double? = null,
+    ) : Route
     data object Recitation : Route
     data object Topics : Route
     data class Entries(val topicId: String) : Route
-    data class Entry(val entryId: String, val topicId: String) : Route
+    data class Entry(
+        val entryId: String,
+        val topicId: String,
+    ) : Route
 }
 
 private fun Route.depth(): Int = when (this) {
@@ -279,6 +251,11 @@ fun QuranSpaceApp(
     var readEntries by remember { mutableStateOf(journalRepository.getReadEntryIds()) }
 
     var surahs by remember { mutableStateOf<List<SurahMeta>>(emptyList()) }
+    var hadithInstalled by remember { mutableStateOf(hadithRepository.isInstalled()) }
+    var hadithDownloading by remember { mutableStateOf(false) }
+    var hadithDownloadedBytes by remember { mutableStateOf(0L) }
+    var hadithTotalBytes by remember { mutableStateOf(0L) }
+    var hadithError by remember { mutableStateOf<String?>(null) }
     var hadithCollections by remember { mutableStateOf<List<HadithCollection>>(emptyList()) }
     var hadithLanguageCode by remember { mutableStateOf(journalRepository.getHadithLanguage()) }
     var hadithCatalog by remember { mutableStateOf<List<HadithTranslationEdition>>(emptyList()) }
@@ -295,11 +272,31 @@ fun QuranSpaceApp(
         mutableStateOf(recitationRepository.downloadedSurahs(recitationState.reciter.id))
     }
     var downloadingRecitationSurah by remember { mutableStateOf<Int?>(null) }
+    var downloadingRecitationProgress by remember { mutableStateOf(0f) }
+    var downloadingRecitationJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var pendingPlaySurah by remember { mutableStateOf<Int?>(null) }
+    var recitationOpenInSettings by remember { mutableStateOf(false) }
+    var recDownloadingId by remember { mutableStateOf<String?>(null) }
+    var recPausedId by remember { mutableStateOf<String?>(null) }
+    var recDownloadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var recDownloadDone by remember { mutableIntStateOf(0) }
+    var recDownloadTotal by remember { mutableIntStateOf(0) }
+    var recDownloadError by remember { mutableStateOf<String?>(null) }
+    var recDeleteRefresh by remember { mutableIntStateOf(0) }
+    var reciterQuery by remember { mutableStateOf("") }
     var sharedPages by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var lastReadSurah by remember { mutableIntStateOf(journalRepository.getLastReadSurah()) }
+    var bookmarks by remember { mutableStateOf(journalRepository.getBookmarks()) }
+    var bookmarkPins by remember { mutableStateOf(journalRepository.getBookmarkPins()) }
+    var bookmarksOpen by remember { mutableStateOf(false) }
+    var activeReaderSurah by remember { mutableIntStateOf(0) }
     var journal by remember { mutableStateOf(JournalData(emptyList(), emptyList())) }
+    var pendingNewEntryIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingNewPopupEntry by remember { mutableStateOf<JournalEntry?>(null) }
+    var pendingNewPopupCount by remember { mutableIntStateOf(0) }
     var isReady by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<Route>(Route.Home) }
+    var previousRouteBeforeRecitation by remember { mutableStateOf<Route>(Route.Home) }
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
     var openedFromSearch by remember { mutableStateOf(false) }
 
@@ -361,13 +358,29 @@ fun QuranSpaceApp(
         } else if (madaniCount < MadaniPackManager.TOTAL_PAGES && !journalRepository.isMadaniPromptDone() && !showOnboarding) {
             showMadaniPrompt = true
         }
+        // Restore last chosen Qari if saved
+        journalRepository.getReciterId()?.let { savedId ->
+            recitationRepository.featuredReciters().firstOrNull { it.id == savedId }?.let { rec ->
+                recitationController.selectReciter(rec)
+            }
+        }
         val elapsed = System.currentTimeMillis() - start
         val minDisplayMs = if (reducedMotion) 250L else 950L
         if (elapsed < minDisplayMs) delay(minDisplayMs - elapsed)
         isReady = true
-        // Warm installed translation packs, catalog, Arabic fonts, and opening Surah/Madani pages in background
+        // Warm installed translation packs, catalog, Arabic fonts, remote Ponder, and opening Surah/Madani pages in background
         val screenWidthPx = view.resources.displayMetrics.widthPixels
         appScope.launch {
+            val existingIds = journal.entries.map { it.id }.toSet()
+            journalRepository.syncRemoteJournal().onSuccess { updated ->
+                val added = updated.entries.filter { it.id !in existingIds }
+                journal = updated
+                if (existingIds.isNotEmpty() && added.isNotEmpty()) {
+                    pendingNewEntryIds = pendingNewEntryIds + added.map { it.id }
+                    pendingNewPopupCount = pendingNewEntryIds.size
+                    pendingNewPopupEntry = added.first()
+                }
+            }
             if (translationCatalog.size <= 1) {
                 runCatching { translationCatalog = translationManager.loadCatalog() }
             }
@@ -420,9 +433,9 @@ fun QuranSpaceApp(
     }
 
     // Debounced FTS5 hadith search + installed translation pack search on Dispatchers.IO
-    LaunchedEffect(searchQuery, excludeHadith) {
+    LaunchedEffect(searchQuery, excludeHadith, hadithInstalled) {
         val trimmed = searchQuery.trim()
-        if (trimmed.isEmpty() || excludeHadith) {
+        if (trimmed.isEmpty() || excludeHadith || !hadithInstalled) {
             hadithResults = emptyList()
             translatedHadithResults = emptyList()
             return@LaunchedEffect
@@ -503,14 +516,14 @@ fun QuranSpaceApp(
         route = when (val r = route) {
             Route.Home -> Route.Home
             Route.QuranList -> Route.Home
-            is Route.SurahReader -> if (r.followRecitation) Route.Recitation else Route.QuranList
+            is Route.SurahReader -> Route.QuranList
             Route.HadithCollections -> Route.Home
             is Route.HadithBooks -> Route.HadithCollections
             is Route.HadithReader -> Route.HadithBooks(r.collection)
-            Route.Recitation -> Route.Home
+            Route.Recitation -> previousRouteBeforeRecitation.takeIf { it !is Route.Recitation } ?: Route.Home
             Route.Topics -> Route.Home
             is Route.Entries -> Route.Topics
-            is Route.Entry -> Route.Entries(r.topicId)
+            is Route.Entry -> Route.Topics
         }
         if (shouldReopenSearch) {
             activeSheet = ActiveSheet.SEARCH
@@ -523,6 +536,77 @@ fun QuranSpaceApp(
         route = Route.Home
     }
 
+    fun startHadithDownload() {
+        if (hadithDownloading) return
+        hadithDownloading = true
+        hadithError = null
+        hadithDownloadedBytes = 0L
+        hadithTotalBytes = 0L
+        appScope.launch {
+            val ok = hadithRepository.downloadPack { dl, total ->
+                hadithDownloadedBytes = dl
+                hadithTotalBytes = total
+            }
+            hadithDownloading = false
+            if (ok) {
+                hadithInstalled = true
+                hadithCollections = hadithRepository.getCollections()
+            } else {
+                hadithError = "Download failed. Check connection and retry."
+            }
+        }
+    }
+
+    fun playSurahOrPrompt(sNum: Int) {
+        bottomBarVisible = true
+        val cur = recitationController.state.value
+        val rec = cur.reciter
+        val needsSurahDl = cur.mode == RecitationMode.FULL_SURAH &&
+            rec.supportsFullSurah &&
+            !recitationRepository.isSurahDownloaded(rec.id, sNum)
+        if (journalRepository.getReciterId() == null && needsSurahDl) {
+            recitationController.clearError()
+            pendingPlaySurah = sNum
+            activeSheet = ActiveSheet.RECITER_PICKER
+        } else if (needsSurahDl) {
+            if (downloadingRecitationSurah == null) {
+                recitationController.clearError()
+                downloadingRecitationSurah = sNum
+                downloadingRecitationProgress = 0f
+                downloadingRecitationJob = appScope.launch {
+                    try {
+                        val ok = recitationRepository.downloadSurah(rec, sNum) { d, t ->
+                            if (t > 0L) downloadingRecitationProgress = (d.toFloat() / t.toFloat()).coerceIn(0f, 1f)
+                        }
+                        downloadedRecitationSurahs = recitationRepository.downloadedSurahs(rec.id)
+                        if (ok) recitationController.playSurah(sNum, surahs)
+                    } catch (_: kotlinx.coroutines.CancellationException) {
+                        // Cancelled by user via X button
+                    } finally {
+                        downloadingRecitationSurah = null
+                        downloadingRecitationProgress = 0f
+                        downloadingRecitationJob = null
+                    }
+                }
+            }
+        } else {
+            recitationController.playSurah(sNum, surahs)
+        }
+    }
+
+    LaunchedEffect(route) {
+        if (route is Route.Topics) {
+            val existingIds = journal.entries.map { it.id }.toSet()
+            journalRepository.syncRemoteJournal().onSuccess { updated ->
+                val added = updated.entries.filter { it.id !in existingIds }
+                journal = updated
+                if (added.isNotEmpty()) {
+                    pendingNewEntryIds = pendingNewEntryIds + added.map { it.id }
+                }
+            }
+        }
+    }
+
     BackHandler(enabled = route !is Route.Home || activeSheet != ActiveSheet.NONE) {
         navigateBack()
     }
@@ -532,7 +616,6 @@ fun QuranSpaceApp(
         // Space stays dark across every theme mode; pause animation while swiping so GPU prioritizes 120Hz pager frames
         SpaceCanvas(
             palette = palette,
-            reducedMotion = reducedMotion || isPagerSwiping,
             modifier = Modifier.layerBackdrop(spaceBackdrop),
         )
 
@@ -586,13 +669,8 @@ fun QuranSpaceApp(
                     journalRepository.setMushafPaper(p.name)
                 },
                 onSelectFont = { f ->
-                    onboardingChoseTextMode = true
                     arabicFont = f
                     journalRepository.setArabicFont(f.name)
-                    if (madaniEnabled) {
-                        madaniEnabled = false
-                        journalRepository.setMadaniEnabled(false)
-                    }
                 },
                 onArabicSizeChange = { v ->
                     arabicSize = v
@@ -638,7 +716,7 @@ fun QuranSpaceApp(
                     madaniCount = MadaniPackManager.TOTAL_PAGES
                     showMadaniPrompt = false
                     journalRepository.setMadaniPromptDone(true)
-                    if (!onboardingChoseTextMode && !tajweedEnabled) {
+                    if (!tajweedEnabled) {
                         madaniEnabled = true
                         journalRepository.setMadaniEnabled(true)
                     }
@@ -681,11 +759,25 @@ fun QuranSpaceApp(
                         fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
                     } else {
                         val forward = targetState.depth() >= initialState.depth()
-                        val liftPx = if (forward) forwardLiftPx else backDropPx
-                        (fadeIn(tween(230, easing = silkEasing)) +
-                            slideInVertically(tween(260, easing = silkEasing)) { liftPx } +
-                            scaleIn(initialScale = 0.988f, animationSpec = tween(260, easing = silkEasing)))
-                            .togetherWith(fadeOut(tween(120)))
+                        val openSpring = spring<Float>(dampingRatio = 0.66f, stiffness = 340f)
+                        val slideSpring = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.68f, stiffness = 340f)
+                        if (forward) {
+                            (fadeIn(tween(190)) +
+                                slideInVertically(slideSpring) { forwardLiftPx } +
+                                scaleIn(openSpring, initialScale = 0.90f))
+                                .togetherWith(
+                                    fadeOut(tween(140)) +
+                                        scaleOut(tween(190), targetScale = 0.955f),
+                                )
+                        } else {
+                            (fadeIn(tween(170)) +
+                                scaleIn(spring(dampingRatio = 0.70f, stiffness = 360f), initialScale = 0.955f))
+                                .togetherWith(
+                                    fadeOut(tween(130)) +
+                                        slideOutVertically(tween(170)) { forwardLiftPx } +
+                                        scaleOut(tween(170), targetScale = 0.91f),
+                                )
+                        }
                     }
                 },
                 label = "route_transition",
@@ -715,7 +807,7 @@ fun QuranSpaceApp(
                         downloadingSurah = downloadingRecitationSurah,
                         onOpenReciterPicker = { activeSheet = ActiveSheet.RECITER_PICKER },
                         onSetMode = { m -> recitationController.setMode(m) },
-                        onPlaySurah = { sNum -> recitationController.playSurah(sNum, surahs) },
+                        onPlaySurah = ::playSurahOrPrompt,
                         onTogglePlayPause = { recitationController.togglePlayPause() },
                         onSeekTo = { ms -> recitationController.seekTo(ms) },
                         onSkipPrev = { recitationController.skipPrev() },
@@ -726,30 +818,48 @@ fun QuranSpaceApp(
                             val rec = recitationState.reciter
                             if (downloadingRecitationSurah == null) {
                                 downloadingRecitationSurah = sNum
-                                appScope.launch {
-                                    recitationRepository.downloadSurah(rec, sNum)
-                                    downloadingRecitationSurah = null
-                                    downloadedRecitationSurahs = recitationRepository.downloadedSurahs(rec.id)
+                                downloadingRecitationProgress = 0f
+                                downloadingRecitationJob = appScope.launch {
+                                    try {
+                                        recitationRepository.downloadSurah(rec, sNum) { d, t ->
+                                            if (t > 0L) downloadingRecitationProgress = (d.toFloat() / t.toFloat()).coerceIn(0f, 1f)
+                                        }
+                                        downloadedRecitationSurahs = recitationRepository.downloadedSurahs(rec.id)
+                                    } catch (_: kotlinx.coroutines.CancellationException) {
+                                        // Cancelled by user via X button
+                                    } finally {
+                                        downloadingRecitationSurah = null
+                                        downloadingRecitationProgress = 0f
+                                        downloadingRecitationJob = null
+                                    }
                                 }
                             }
                         },
                         onFollowSurah = { sNum ->
-                            val targetMode = if (recitationState.reciter.supportsAyahByAyah) {
-                                RecitationMode.AYAH_BY_AYAH
-                            } else {
-                                RecitationMode.FULL_SURAH
+                            val rec = recitationState.reciter
+                            val targetMode = when {
+                                recitationState.mode == RecitationMode.FULL_SURAH && rec.supportsFullSurah -> RecitationMode.FULL_SURAH
+                                rec.supportsAyahByAyah -> RecitationMode.AYAH_BY_AYAH
+                                else -> RecitationMode.FULL_SURAH
                             }
                             if (recitationState.surahNumber != sNum || !recitationState.isPlaying || recitationState.mode != targetMode) {
                                 recitationController.playSurah(sNum, surahs, modeOverride = targetMode)
                             }
                             route = Route.SurahReader(sNum, followRecitation = true)
                         },
+                        onMinimize = ::navigateBack,
                     )
 
                     Route.HadithCollections -> HadithCollectionsScreen(
                         palette = palette,
                         arabicFontFamily = quranFontFamily,
                         collections = hadithCollections,
+                        hadithInstalled = hadithInstalled,
+                        hadithDownloading = hadithDownloading,
+                        hadithDownloadedBytes = hadithDownloadedBytes,
+                        hadithTotalBytes = hadithTotalBytes,
+                        hadithError = hadithError,
+                        onDownloadHadith = ::startHadithDownload,
                         onPickCollection = { colId -> route = Route.HadithBooks(colId) },
                     )
 
@@ -775,6 +885,9 @@ fun QuranSpaceApp(
                         activeLanguageCode = hadithLanguageCode,
                         activeEditionRefreshKey = hadithEditionRefreshKey,
                         highlightHadithNumber = current.initialHadith,
+                        bookmarkPins = bookmarkPins,
+                        onAddBookmarkPin = { pin -> bookmarkPins = journalRepository.addBookmarkPin(pin) },
+                        onRemoveBookmarkPin = { id -> bookmarkPins = journalRepository.removeBookmarkPin(id) },
                     )
 
                     Route.QuranList -> QuranSurahListScreen(
@@ -793,8 +906,9 @@ fun QuranSpaceApp(
                         sharedPages = sharedPages,
                         initialSurah = current.surahNumber,
                         initialAyah = current.initialAyah,
+                        initialPage = current.initialPage,
                         followRecitation = current.followRecitation,
-                        followAyah = if (current.followRecitation && recitationState.surahNumber == current.surahNumber) {
+                        followAyah = if (recitationState.surahNumber == current.surahNumber) {
                             recitationState.currentAyah
                         } else {
                             null
@@ -806,6 +920,7 @@ fun QuranSpaceApp(
                             journalRepository.saveLastRead(s, item, off)
                             lastReadSurah = s
                         },
+                        onActiveSurahChanged = { s -> activeReaderSurah = s },
                         arabicSize = arabicSize,
                         translationMode = translationMode,
                         translationSize = translationSize,
@@ -816,17 +931,48 @@ fun QuranSpaceApp(
                         useMadani = madaniEnabled && madaniCount == MadaniPackManager.TOTAL_PAGES,
                         madaniPack = madaniPack,
                         quranRepository = quranRepository,
+                        bookmarkedKeys = bookmarks.toSet(),
+                        bookmarkPins = bookmarkPins,
+                        onAddBookmarkPin = { pin ->
+                            bookmarkPins = journalRepository.addBookmarkPin(pin)
+                        },
+                        onRemoveBookmarkPin = { id ->
+                            bookmarkPins = journalRepository.removeBookmarkPin(id)
+                        },
+                        onToggleBookmark = { s, a, mode ->
+                            bookmarks = journalRepository.toggleBookmark(s, a, mode)
+                        },
+                        onPlayFromAyah = { s, _ ->
+                            playSurahOrPrompt(s)
+                        },
                         onSwipingChanged = { isPagerSwiping = it },
                     )
 
-                    Route.Topics -> EntriesScreen(
-                        palette = palette,
-                        glassOpacity = glassOpacity,
-                        rimGlow = rimGlow,
-                        topicName = "Ponder",
-                        entries = journal.entries,
-                        onPickEntry = ::openEntry,
-                    )
+                    Route.Topics -> {
+                        EntriesScreen(
+                            palette = palette,
+                            glassOpacity = glassOpacity,
+                            rimGlow = rimGlow,
+                            topicName = "Ponder",
+                            entries = journal.entries,
+                            onPickEntry = { entry ->
+                                pendingNewEntryIds = pendingNewEntryIds - entry.id
+                                if (pendingNewPopupEntry?.id == entry.id) pendingNewPopupEntry = null
+                                openEntry(entry)
+                            },
+                            newEntryIds = pendingNewEntryIds,
+                            newPopupText = null,
+                            onClickNewPopup = {
+                                val target = pendingNewPopupEntry
+                                pendingNewPopupEntry = null
+                                if (target != null) {
+                                    pendingNewEntryIds = pendingNewEntryIds - target.id
+                                    openEntry(target)
+                                }
+                            },
+                            reducedMotion = reducedMotion,
+                        )
+                    }
 
                     is Route.Entries -> {
                         val topic = journal.topics.firstOrNull { it.id == current.topicId }
@@ -851,6 +997,9 @@ fun QuranSpaceApp(
                                 arabicSize = arabicSize,
                                 translationSize = translationSize,
                                 arabicFontFamily = if (fontScope == FontScope.BOTH) quranFontFamily else null,
+                                visualUrl = remember(entry.visualAsset, journal) {
+                                    journalRepository.resolveVisualUrl(entry.visualAsset)
+                                },
                             )
                         }
                     }
@@ -1037,6 +1186,11 @@ fun QuranSpaceApp(
                         excludeQuran = excludeQuran,
                         excludeHadith = excludeHadith,
                         excludePonder = excludePonder,
+                        hadithInstalled = hadithInstalled,
+                        onOpenHadithDownload = {
+                            activeSheet = ActiveSheet.NONE
+                            route = Route.HadithCollections
+                        },
                         surahHits = surahSearchHits,
                         ayahHits = ayahResults,
                         translatedAyahHits = translatedAyahResults,
@@ -1057,12 +1211,17 @@ fun QuranSpaceApp(
                                     openSurah(target, fromSearch = true)
                                 }
                                 is SearchShortcut.HadithRef -> {
-                                    appScope.launch {
-                                        val found = hadithRepository.getHadith(sc.collection, sc.number)
-                                        if (found != null) {
-                                            openedFromSearch = true
-                                            activeSheet = ActiveSheet.NONE
-                                            route = Route.HadithReader(found.collection, found.bookNumber, found.hadithNumber)
+                                    if (!hadithInstalled) {
+                                        activeSheet = ActiveSheet.NONE
+                                        route = Route.HadithCollections
+                                    } else {
+                                        appScope.launch {
+                                            val found = hadithRepository.getHadith(sc.collection, sc.number)
+                                            if (found != null) {
+                                                openedFromSearch = true
+                                                activeSheet = ActiveSheet.NONE
+                                                route = Route.HadithReader(found.collection, found.bookNumber, found.hadithNumber)
+                                            }
                                         }
                                     }
                                 }
@@ -1122,13 +1281,35 @@ fun QuranSpaceApp(
                             }
                         },
                         onPickReciter = { rec ->
+                            journalRepository.setReciterId(rec.id)
                             recitationController.selectReciter(rec)
-                            val activeSurah = recitationState.surahNumber
-                            if (activeSurah != null) {
-                                recitationController.playSurah(activeSurah, surahs)
+                            val targetSurah = pendingPlaySurah ?: recitationState.surahNumber
+                            pendingPlaySurah = null
+                            if (targetSurah != null) {
+                                val resolvedMode = recitationController.state.value.mode
+                                val needsDl = resolvedMode == RecitationMode.FULL_SURAH &&
+                                    rec.supportsFullSurah &&
+                                    !recitationRepository.isSurahDownloaded(rec.id, targetSurah)
+                                if (needsDl) {
+                                    if (downloadingRecitationSurah == null) {
+                                        recitationController.clearError()
+                                        downloadingRecitationSurah = targetSurah
+                                        appScope.launch {
+                                            val ok = recitationRepository.downloadSurah(rec, targetSurah)
+                                            downloadingRecitationSurah = null
+                                            downloadedRecitationSurahs = recitationRepository.downloadedSurahs(rec.id)
+                                            if (ok) recitationController.playSurah(targetSurah, surahs)
+                                        }
+                                    }
+                                } else {
+                                    recitationController.playSurah(targetSurah, surahs)
+                                }
                             }
                         },
-                        onClose = { activeSheet = ActiveSheet.NONE },
+                        onClose = {
+                            pendingPlaySurah = null
+                            activeSheet = ActiveSheet.NONE
+                        },
                     )
                 }
 
@@ -1236,13 +1417,25 @@ fun QuranSpaceApp(
                     )
                 }
 
+                val isLandSettings = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                 androidx.compose.animation.AnimatedVisibility(
                     visible = activeSheet == ActiveSheet.SETTINGS,
-                    enter = fadeIn(tween(180)) + slideInVertically(
-                        spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-                    ) { it / 4 },
-                    exit = fadeOut(tween(140)) + slideOutVertically { it / 4 },
+                    enter = fadeIn(tween(180)) +
+                        scaleIn(spring(dampingRatio = 0.68f, stiffness = 360f), initialScale = 0.92f) +
+                        slideInVertically(spring(dampingRatio = 0.68f, stiffness = 360f)) { it / 6 },
+                    exit = fadeOut(tween(140)) +
+                        scaleOut(tween(150), targetScale = 0.94f) +
+                        slideOutVertically(tween(150)) { it / 6 },
                 ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (isLandSettings) Modifier.padding(end = 52.dp) else Modifier
+                        ),
+                        contentAlignment = if (isLandSettings) Alignment.CenterEnd else Alignment.BottomCenter,
+                    ) {
+                        Box(
+                            modifier = if (isLandSettings) Modifier.fillMaxWidth(0.52f) else Modifier.fillMaxWidth(),
+                        ) {
                     SettingsSheet(
                         palette = palette,
                         backdrop = spaceBackdrop,
@@ -1382,18 +1575,408 @@ fun QuranSpaceApp(
                             }
                         },
                         onReducedMotionChange = {},
+                        hadithLibrarySection = {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.chipBg)
+                                    .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Hadith",
+                                        color = palette.arabicInk,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = when {
+                                            hadithDownloading && hadithTotalBytes > 0L ->
+                                                "Downloading… ${((hadithDownloadedBytes.toFloat() / hadithTotalBytes) * 100).toInt()}%"
+                                            hadithDownloading -> "Downloading…"
+                                            hadithInstalled -> "Bukhari & Muslim · Installed"
+                                            hadithError != null -> hadithError!!
+                                            else -> HadithRepository.PACK_SIZE_LABEL
+                                        },
+                                        color = palette.dimInk,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                                if (hadithInstalled) {
+                                    Text(
+                                        text = "Delete",
+                                        color = palette.accentText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.jellyClickable {
+                                            appScope.launch {
+                                                hadithRepository.deletePack()
+                                                hadithInstalled = false
+                                                hadithCollections = emptyList()
+                                                hadithResults = emptyList()
+                                                translatedHadithResults = emptyList()
+                                                if (route is Route.HadithBooks || route is Route.HadithReader) {
+                                                    route = Route.HadithCollections
+                                                }
+                                            }
+                                        },
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (hadithDownloading) "…" else "Download",
+                                        color = palette.accentText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.jellyClickable(enabled = !hadithDownloading, onClick = ::startHadithDownload),
+                                    )
+                                }
+                            }
+                        },
                         onRunSetupAgain = {
                             activeSheet = ActiveSheet.NONE
                             journalRepository.setOnboardingDone(false)
                             showOnboarding = true
                         },
+                        recitationSection = {
+                            ExpandableSection(
+                                palette = palette,
+                                title = "Recitation",
+                                summary = recitationState.reciter.nameEn.substringBefore(" "),
+                                expandedBadge = reciterCatalog.size.takeIf { it > 0 }?.toString(),
+                                expanded = recitationOpenInSettings,
+                                onToggle = {
+                                    recitationOpenInSettings = !recitationOpenInSettings
+                                    if (recitationOpenInSettings && reciterCatalog.size <= 6 && !reciterCatalogLoading) {
+                                        reciterCatalogLoading = true
+                                        appScope.launch {
+                                            val all = recitationRepository.loadCatalog().filter { it.supportsFullSurah }
+                                            if (all.isNotEmpty()) reciterCatalog = all
+                                            reciterCatalogLoading = false
+                                        }
+                                    }
+                                },
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    // Search bar matching Settings → Translations
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(palette.chipBg)
+                                            .border(1.dp, palette.divider, RoundedCornerShape(10.dp))
+                                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        AlQuranIcons.Search(tint = palette.dimInk, size = 14.dp)
+                                        BasicTextField(
+                                            value = reciterQuery,
+                                            onValueChange = { reciterQuery = it },
+                                            singleLine = true,
+                                            textStyle = TextStyle(color = palette.arabicInk, fontSize = 12.5.sp),
+                                            cursorBrush = SolidColor(palette.accentText),
+                                            decorationBox = { inner ->
+                                                if (reciterQuery.isEmpty()) {
+                                                    Text("Search qari (${reciterCatalog.size})…", color = palette.dimInk, fontSize = 12.sp)
+                                                }
+                                                inner()
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (reciterQuery.isNotEmpty()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape) {
+                                                        reciterQuery = ""
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                AlQuranIcons.Close(tint = palette.dimInk, size = 13.dp)
+                                            }
+                                        }
+                                    }
+                                    recDownloadError?.let { err ->
+                                        Text(err, color = palette.dimInk, fontSize = 10.5.sp)
+                                    }
+                                    if (reciterCatalogLoading && reciterCatalog.size <= 6) {
+                                        Text("Loading reciters…", color = palette.dimInk, fontSize = 11.sp)
+                                    }
+                                    val q = reciterQuery.trim().lowercase()
+                                    val filteredReciters = remember(reciterCatalog, q) {
+                                        if (q.isEmpty()) reciterCatalog
+                                        else reciterCatalog.filter { r ->
+                                            r.nameEn.lowercase().contains(q) ||
+                                                r.nameAr.contains(q) ||
+                                                r.style.lowercase().contains(q)
+                                        }
+                                    }
+                                    val gaplessMode = RecitationMode.FULL_SURAH
+                                    fun startOrResumeDownload(rec: Reciter) {
+                                        recitationController.selectReciter(rec)
+                                        recDownloadError = null
+                                        recPausedId = null
+                                        recDownloadingId = rec.id
+                                        recDownloadDone = recitationRepository.downloadedSurahs(rec.id).size
+                                        recDownloadTotal = 114
+                                        recDownloadJob = appScope.launch {
+                                            try {
+                                                val ok = recitationRepository.downloadAllOffline(rec, gaplessMode) { d, t ->
+                                                    recDownloadDone = d
+                                                    recDownloadTotal = t
+                                                }
+                                                if (!ok) {
+                                                    recPausedId = rec.id
+                                                    recDownloadError = "Download paused — tap resume."
+                                                }
+                                            } catch (_: kotlinx.coroutines.CancellationException) {
+                                                // Handled by Pause / Stop buttons
+                                            } finally {
+                                                if (recDownloadingId == rec.id) {
+                                                    recDownloadingId = null
+                                                    recDownloadJob = null
+                                                }
+                                                recDeleteRefresh++
+                                            }
+                                        }
+                                    }
+                                    if (filteredReciters.isEmpty()) {
+                                        Text("No qari matches \"$reciterQuery\".", color = palette.dimInk, fontSize = 11.5.sp)
+                                    } else {
+                                        androidx.compose.foundation.lazy.LazyColumn(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(max = 280.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            items(filteredReciters, key = { it.id }) { rec ->
+                                        val isSelected = recitationState.reciter.id == rec.id
+                                        val isBusy = recDownloadingId == rec.id
+                                        val isReadyOffline = remember(rec.id, recDownloadingId, recDeleteRefresh) {
+                                            recitationRepository.isReciterReadyOffline(rec, gaplessMode)
+                                        }
+                                        val savedCount = remember(rec.id, recDownloadingId, recDeleteRefresh) {
+                                            recitationRepository.downloadedSurahs(rec.id).size
+                                        }
+                                        val hasPartialData = !isReadyOffline && savedCount > 0
+                                        val isPaused = !isBusy && (recPausedId == rec.id || hasPartialData)
+                                        val sizeText = remember(rec.id, isReadyOffline, recDeleteRefresh) {
+                                            recitationRepository.sizeLabel(rec, gaplessMode)
+                                        }
+                                        val frac = when {
+                                            isBusy && recDownloadTotal > 0 -> (recDownloadDone.toFloat() / recDownloadTotal.toFloat()).coerceIn(0f, 1f)
+                                            isReadyOffline -> 1f
+                                            hasPartialData -> (savedCount.toFloat() / 114f).coerceIn(0f, 1f)
+                                            else -> 0f
+                                        }
+                                        val timingNote = if (rec.supportsTimings) " · ayah highlight" else ""
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(palette.chipBg)
+                                                .border(
+                                                    1.dp,
+                                                    if (isSelected || isBusy) palette.accent else palette.divider,
+                                                    RoundedCornerShape(10.dp),
+                                                )
+                                                .clickable(enabled = recDownloadingId == null) {
+                                                    recitationController.selectReciter(rec)
+                                                    recDownloadError = null
+                                                    if (!isReadyOffline) {
+                                                        startOrResumeDownload(rec)
+                                                    }
+                                                },
+                                        ) {
+                                            if (frac > 0.005f) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .matchParentSize()
+                                                        .drawBehind {
+                                                            drawRect(
+                                                                color = palette.accentSoft,
+                                                                size = androidx.compose.ui.geometry.Size(size.width * frac, size.height),
+                                                            )
+                                                        },
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                    Text(
+                                                        text = rec.nameEn,
+                                                        color = if (isSelected || isReadyOffline) palette.accentText else palette.arabicInk,
+                                                        fontSize = 12.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = when {
+                                                            isBusy -> "$recDownloadDone / 114 · $sizeText$timingNote"
+                                                            isPaused -> "Paused · $savedCount / 114 · $sizeText"
+                                                            isReadyOffline -> "Offline · $sizeText$timingNote"
+                                                            else -> "$sizeText$timingNote"
+                                                        },
+                                                        color = palette.dimInk,
+                                                        fontSize = 10.sp,
+                                                    )
+                                                }
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                ) {
+                                                    when {
+                                                        isBusy -> {
+                                                            Text(
+                                                                text = "${(frac * 100).toInt()}%",
+                                                                color = palette.accentText,
+                                                                fontSize = 10.5.sp,
+                                                                fontWeight = FontWeight.Medium,
+                                                            )
+                                                            // Pause (keeps partial files for resume)
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(palette.chipBg)
+                                                                    .border(1.dp, palette.divider, CircleShape)
+                                                                    .clickable {
+                                                                        recDownloadJob?.cancel()
+                                                                        recPausedId = rec.id
+                                                                        recDownloadingId = null
+                                                                        recDownloadJob = null
+                                                                        recDownloadError = null
+                                                                        recDeleteRefresh++
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Pause(tint = palette.accentText, size = 12.dp)
+                                                            }
+                                                            // Stop (cancels and deletes partial files)
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(palette.chipBg)
+                                                                    .border(1.dp, palette.divider, CircleShape)
+                                                                    .clickable {
+                                                                        val job = recDownloadJob
+                                                                        recDownloadJob = null
+                                                                        recDownloadingId = null
+                                                                        recPausedId = null
+                                                                        recDownloadDone = 0
+                                                                        recDownloadError = null
+                                                                        appScope.launch {
+                                                                            job?.cancel()
+                                                                            job?.join()
+                                                                            recitationRepository.deleteOfflinePack(rec.id, gaplessMode)
+                                                                            recDeleteRefresh++
+                                                                        }
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Close(tint = palette.dimInk, size = 11.dp)
+                                                            }
+                                                        }
+                                                        isPaused -> {
+                                                            // Resume
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(palette.accentSoft)
+                                                                    .border(1.dp, palette.accent, CircleShape)
+                                                                    .clickable(enabled = recDownloadingId == null) {
+                                                                        startOrResumeDownload(rec)
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Play(tint = palette.accentText, size = 11.dp)
+                                                            }
+                                                            // Delete partial files
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .jellyClickable {
+                                                                        recPausedId = null
+                                                                        appScope.launch {
+                                                                            recitationRepository.deleteOfflinePack(rec.id, gaplessMode)
+                                                                            recDeleteRefresh++
+                                                                        }
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Delete(tint = palette.dimInk, size = 15.dp)
+                                                            }
+                                                        }
+                                                        isReadyOffline -> {
+                                                            Text(
+                                                                text = if (isSelected) "Selected" else "Ready",
+                                                                color = palette.accentText,
+                                                                fontSize = 10.5.sp,
+                                                                fontWeight = FontWeight.Medium,
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .jellyClickable {
+                                                                        if (isSelected) recitationController.stopAndClear()
+                                                                        appScope.launch {
+                                                                            recitationRepository.deleteOfflinePack(rec.id, gaplessMode)
+                                                                            recDeleteRefresh++
+                                                                        }
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Delete(tint = palette.dimInk, size = 15.dp)
+                                                            }
+                                                        }
+                                                        else -> {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(26.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(palette.chipBg)
+                                                                    .border(1.dp, palette.divider, CircleShape)
+                                                                    .clickable(enabled = recDownloadingId == null) {
+                                                                        startOrResumeDownload(rec)
+                                                                    },
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                AlQuranIcons.Download(tint = palette.dimInk, size = 13.dp)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         onClose = { activeSheet = ActiveSheet.NONE },
                     )
+                        }
+                    }
                 }
             }
 
             androidx.compose.animation.AnimatedVisibility(
-                visible = isReady && !showOnboarding && recitationState.surahNumber != null && route !is Route.Recitation && activeSheet == ActiveSheet.NONE,
+                visible = false,
                 enter = fadeIn(tween(180)) + slideInVertically { it / 2 },
                 exit = fadeOut(tween(140)) + slideOutVertically { it / 2 },
             ) {
@@ -1411,8 +1994,414 @@ fun QuranSpaceApp(
                 )
             }
 
+    var playlistOpen by remember { mutableStateOf(false) }
+    val playerBarActive = recitationState.surahNumber != null && route !is Route.Recitation
+    val showSwitchPrompt = playerBarActive &&
+        !playlistOpen &&
+        activeSheet == ActiveSheet.NONE &&
+        activeReaderSurah > 0 &&
+        activeReaderSurah != recitationState.surahNumber
+    val swipedSurahMeta = remember(activeReaderSurah, surahs) {
+        surahs.firstOrNull { it.number == activeReaderSurah }
+    }
+
+    // Actionable offline-audio notice pill when Play is tapped without a downloaded Qari
+    // Tap outside to dismiss; bottom bar stays visible.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = isReady && !showOnboarding && (recitationState.error != null || downloadingRecitationSurah != null) && activeSheet == ActiveSheet.NONE,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 3 },
+        exit = fadeOut(tween(140)),
+    ) {
+        val dlSurah = downloadingRecitationSurah
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    if (dlSurah == null) recitationController.clearError()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .navigationBarsPadding()
+                    .clip(CircleShape)
+                    .background(palette.chipBg)
+                    .border(1.dp, palette.accent, CircleShape)
+                    .clickable {
+                        if (dlSurah == null) {
+                            recitationController.clearError()
+                            recitationOpenInSettings = true
+                            activeSheet = ActiveSheet.SETTINGS
+                        }
+                    },
+            ) {
+                if (dlSurah != null && downloadingRecitationProgress > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .drawBehind {
+                                drawRect(
+                                    color = palette.accentSoft,
+                                    size = androidx.compose.ui.geometry.Size(
+                                        size.width * downloadingRecitationProgress.coerceIn(0f, 1f),
+                                        size.height,
+                                    ),
+                                )
+                            },
+                    )
+                }
+                Row(
+                    modifier = Modifier.padding(
+                        start = 14.dp,
+                        end = if (dlSurah != null) 6.dp else 16.dp,
+                        top = 7.dp,
+                        bottom = 7.dp,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AlQuranIcons.Download(tint = palette.accent, size = 14.dp)
+                    Text(
+                        text = if (dlSurah != null) {
+                            "Downloading Surah $dlSurah…"
+                        } else {
+                            recitationState.error ?: "Download Qari offline in Settings"
+                        },
+                        color = palette.arabicInk,
+                        fontSize = 11.5.sp,
+                    )
+                    if (dlSurah != null) {
+                        if (downloadingRecitationProgress > 0.01f) {
+                            Text(
+                                text = "${(downloadingRecitationProgress * 100).toInt()}%",
+                                color = palette.accentText,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(palette.chipBg)
+                                .border(1.dp, palette.divider, CircleShape)
+                                .jellyClickable(scaleOnPress = true, clipShape = CircleShape) {
+                                    downloadingRecitationJob?.cancel()
+                                    downloadingRecitationJob = null
+                                    downloadingRecitationSurah = null
+                                    downloadingRecitationProgress = 0f
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AlQuranIcons.Close(tint = palette.dimInk, size = 11.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Upward floating compact surah playlist drawer when Playlist icon is tapped
+    androidx.compose.animation.AnimatedVisibility(
+        visible = isReady && !showOnboarding && playlistOpen && playerBarActive,
+        enter = fadeIn(tween(160)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 4 },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 76.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .glassSurface(palette, RoundedCornerShape(18.dp), opacity = 0.94f, rimGlow = true, strong = true, backdrop = spaceBackdrop, blurDp = 0)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Jump to Surah", color = palette.dimInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .jellyClickable(onClick = { playlistOpen = false }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.Close(tint = palette.dimInk, size = 12.dp)
+                    }
+                }
+                HorizontalDivider(color = palette.divider)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(surahs, key = { "pl_${it.number}" }) { s ->
+                        val isCur = recitationState.surahNumber == s.number
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isCur) palette.accentSoft else Color.Transparent)
+                                .clickable {
+                                    playlistOpen = false
+                                    recitationController.playSurah(s.number, surahs)
+                                    route = Route.SurahReader(s.number, followRecitation = true)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = s.number.toString(),
+                                    color = if (isCur) palette.accent else palette.dimInk,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.width(24.dp),
+                                )
+                                Text(
+                                    text = s.nameEn,
+                                    color = if (isCur) palette.accentText else palette.arabicInk,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                Text(
+                                    text = s.nameAr,
+                                    color = palette.emblemInk,
+                                    fontSize = 15.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    // Compact upward-floating Bookmarks drawer
+    androidx.compose.animation.AnimatedVisibility(
+        visible = isReady && !showOnboarding && bookmarksOpen && activeSheet == ActiveSheet.NONE,
+        enter = fadeIn(tween(180)) +
+            scaleIn(spring(dampingRatio = 0.68f, stiffness = 360f), initialScale = 0.92f) +
+            slideInVertically(spring(dampingRatio = 0.68f, stiffness = 360f)) { it / 6 },
+        exit = fadeOut(tween(140)) +
+            scaleOut(tween(150), targetScale = 0.94f) +
+            slideOutVertically(tween(150)) { it / 6 },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 280.dp)
+                    .glassSurface(palette, RoundedCornerShape(18.dp), opacity = 0.94f, rimGlow = true, strong = true, backdrop = spaceBackdrop, blurDp = 0)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val visiblePins = remember(bookmarkPins) { bookmarkPins.filter { it.kind != "ponder" } }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Bookmarks (${visiblePins.size + bookmarks.size})", color = palette.dimInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        modifier = Modifier.size(24.dp).clip(CircleShape).jellyClickable(onClick = { bookmarksOpen = false }),
+                        contentAlignment = Alignment.Center,
+                    ) { AlQuranIcons.Close(tint = palette.dimInk, size = 12.dp) }
+                }
+                HorizontalDivider(color = palette.divider)
+                if (visiblePins.isEmpty() && bookmarks.isEmpty()) {
+                    Text(
+                        text = "Long press anywhere to drop a pin",
+                        color = palette.dimInk,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(visiblePins, key = { "pin_${it.id}" }) { pin ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        bookmarksOpen = false
+                                        when (pin.kind) {
+                                            "quran" -> {
+                                                val sNum = pin.targetId.toIntOrNull() ?: 1
+                                                when (pin.viewMode) {
+                                                    "tr" -> {
+                                                        translationMode = true
+                                                        journalRepository.setTranslationMode(true)
+                                                    }
+                                                    "madani" -> {
+                                                        translationMode = false
+                                                        madaniEnabled = true
+                                                        journalRepository.setTranslationMode(false)
+                                                        journalRepository.setMadaniEnabled(true)
+                                                    }
+                                                    "text" -> {
+                                                        translationMode = false
+                                                        madaniEnabled = false
+                                                        journalRepository.setTranslationMode(false)
+                                                        journalRepository.setMadaniEnabled(false)
+                                                    }
+                                                }
+                                                route = if (pin.viewMode == "madani") {
+                                                    Route.SurahReader(sNum, initialPage = pin.subId.takeIf { it > 0 })
+                                                } else {
+                                                    Route.SurahReader(sNum, initialAyah = pin.subId.takeIf { it > 0 })
+                                                }
+                                            }
+                                            "hadith" -> {
+                                                val p = pin.targetId.split(':')
+                                                if (p.size >= 2) {
+                                                    val col = p[0]
+                                                    val bNum = p[1].toIntOrNull() ?: 1
+                                                    val hNum = p.getOrNull(2)?.toDoubleOrNull()
+                                                    route = Route.HadithReader(col, bNum, initialHadith = hNum)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AlQuranIcons.NuqtahPin(
+                                        fillColor = palette.accent,
+                                        ringColor = palette.chipBg,
+                                        size = 15.dp,
+                                    )
+                                    Text(
+                                        text = if (pin.kind == "quran" && pin.viewMode == "madani" && pin.subId > 0) {
+                                            "${pin.label} · p. ${pin.subId}"
+                                        } else {
+                                            pin.label
+                                        },
+                                        color = palette.arabicInk,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Text(
+                                        text = pin.viewMode.replaceFirstChar { it.uppercase() },
+                                        color = palette.accentText,
+                                        fontSize = 9.5.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.accentSoft)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .jellyClickable(onClick = { bookmarkPins = journalRepository.removeBookmarkPin(pin.id) }),
+                                    contentAlignment = Alignment.Center,
+                                ) { AlQuranIcons.Close(tint = palette.dimInk, size = 11.dp) }
+                            }
+                        }
+                        items(bookmarks, key = { "bm_$it" }) { key ->
+                            val parts = key.split(':')
+                            val sNum = parts.getOrNull(0)?.toIntOrNull() ?: return@items
+                            val aNum = parts.getOrNull(1)?.toIntOrNull() ?: return@items
+                            val savedMode = parts.getOrNull(2)
+                            val meta = surahs.firstOrNull { it.number == sNum }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        bookmarksOpen = false
+                                        when (savedMode) {
+                                            "tr" -> {
+                                                translationMode = true
+                                                journalRepository.setTranslationMode(true)
+                                            }
+                                            "madani" -> {
+                                                translationMode = false
+                                                madaniEnabled = true
+                                                journalRepository.setTranslationMode(false)
+                                                journalRepository.setMadaniEnabled(true)
+                                            }
+                                            "text" -> {
+                                                translationMode = false
+                                                madaniEnabled = false
+                                                journalRepository.setTranslationMode(false)
+                                                journalRepository.setMadaniEnabled(false)
+                                            }
+                                        }
+                                        route = Route.SurahReader(sNum, initialAyah = aNum)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    AlQuranIcons.Bookmark(filled = true, tint = palette.accentText, size = 14.dp)
+                                    Text(
+                                        text = "${meta?.nameEn ?: "Surah $sNum"} · $sNum:$aNum",
+                                        color = palette.arabicInk,
+                                        fontSize = 12.5.sp,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .jellyClickable(onClick = { bookmarks = journalRepository.removeBookmark(key) }),
+                                    contentAlignment = Alignment.Center,
+                                ) { AlQuranIcons.Close(tint = palette.dimInk, size = 11.dp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Bottom navigation & morphed recitation controls (Portrait only; Landscape uses RightSideRail)
             AnimatedVisibility(
-                visible = isReady && !showOnboarding && (bottomBarVisible || activeSheet != ActiveSheet.NONE || route is Route.Home),
+                visible = isReady && !showOnboarding && !isLandscape && route !is Route.Recitation && (
+                    bottomBarVisible ||
+                        activeSheet != ActiveSheet.NONE ||
+                        route is Route.Home ||
+                        playerBarActive ||
+                        recitationState.error != null ||
+                        downloadingRecitationSurah != null
+                    ),
                 enter = fadeIn(tween(180)) + slideInVertically(
                     spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
                 ) { it },
@@ -1425,9 +2414,31 @@ fun QuranSpaceApp(
                     glassBlur = if (isPagerSwiping) 0 else glassBlur,
                     rimGlow = rimGlow,
                     showBack = route !is Route.Home,
+                    showBookmark = !(route is Route.SurahReader && !translationMode),
                     showBook = lastReadSurah > 0 && route is Route.QuranList,
-                    showRecitation = route is Route.SurahReader,
+                    onBookmarkClick = {
+                        playlistOpen = false
+                        bookmarksOpen = !bookmarksOpen
+                    },
+                    showRecitation = route is Route.SurahReader && !playerBarActive,
                     recitationPlaying = recitationState.isPlaying,
+                    playerBarActive = playerBarActive,
+                    showSwitchPill = isReady && !showOnboarding && showSwitchPrompt && swipedSurahMeta != null,
+                    onSwitchClick = {
+                        swipedSurahMeta?.let { target ->
+                            recitationController.playSurah(target.number, surahs)
+                        }
+                    },
+                    playerTitle = buildString {
+                        recitationState.surahNumber?.let { append("$it · ") }
+                        append(recitationState.surahNameEn.ifBlank { "Recitation" })
+                        recitationState.currentAyah?.let { append(" (Ayah $it)") }
+                    },
+                    playerSubtitle = recitationState.reciter.nameEn,
+                    repeatMode = recitationState.repeatMode,
+                    seekFraction = if (recitationState.durationMs > 0L) {
+                        (recitationState.positionMs.toFloat() / recitationState.durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f,
                     showTranslationToggle = route is Route.SurahReader || route is Route.HadithReader,
                     translationMode = if (route is Route.HadithReader) hadithLanguageCode != "en" else translationMode,
                     backHoldMs = backHoldMs,
@@ -1440,11 +2451,25 @@ fun QuranSpaceApp(
                         }
                     },
                     onRecitationClick = {
-                        val currentSurah = (route as? Route.SurahReader)?.surahNumber
-                        if (currentSurah != null && recitationState.surahNumber == null) {
-                            recitationController.playSurah(currentSurah, surahs)
+                        val currentSurah = activeReaderSurah.takeIf { it > 0 }
+                            ?: (route as? Route.SurahReader)?.surahNumber
+                        if (currentSurah != null) {
+                            playSurahOrPrompt(currentSurah)
                         }
+                    },
+                    onPlayerOpenFull = {
+                        playlistOpen = false
+                        if (route !is Route.Recitation) previousRouteBeforeRecitation = route
                         route = Route.Recitation
+                    },
+                    onPlayerPrev = { recitationController.skipPrev() },
+                    onPlayerPlayPause = { recitationController.togglePlayPause() },
+                    onPlayerNext = { recitationController.skipNext() },
+                    onPlayerRepeat = { recitationController.cycleRepeat() },
+                    onPlayerPlaylist = { playlistOpen = !playlistOpen },
+                    onPlayerClose = {
+                        playlistOpen = false
+                        recitationController.stopAndClear()
                     },
                     onToggleTranslation = {
                         if (route is Route.HadithReader) {
@@ -1484,7 +2509,214 @@ fun QuranSpaceApp(
                 )
             }
         }
+        // Landscape Right Thumb Rail (from Portrait Bottom) — narrow, hugged to right edge, clears display cutouts
+        val isLandOuter = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val playerActiveOuter = recitationState.surahNumber != null && route !is Route.Recitation
+        if (isReady && !showOnboarding && isLandOuter && route !is Route.Recitation) {
+            RightSideRail(
+                palette = palette,
+                backdrop = spaceBackdrop,
+                glassOpacity = glassOpacity,
+                rimGlow = rimGlow,
+                showBack = route !is Route.Home,
+                showRecitation = route is Route.SurahReader && !playerActiveOuter,
+                playerBarActive = playerActiveOuter,
+                recitationPlaying = recitationState.isPlaying,
+                repeatMode = recitationState.repeatMode,
+                showTranslationToggle = route is Route.SurahReader || route is Route.HadithReader,
+                onBackClick = ::navigateBack,
+                onRecitationClick = {
+                    val currentSurah = (route as? Route.SurahReader)?.surahNumber
+                    if (currentSurah != null) {
+                        playSurahOrPrompt(currentSurah)
+                    }
+                },
+                onSearchClick = {
+                    activeSheet = if (activeSheet == ActiveSheet.SEARCH) ActiveSheet.NONE else ActiveSheet.SEARCH
+                },
+                onPlayerOpenFull = {
+                    if (route !is Route.Recitation) previousRouteBeforeRecitation = route
+                    route = Route.Recitation
+                },
+                onPlayerPrev = { recitationController.skipPrev() },
+                onPlayerPlayPause = { recitationController.togglePlayPause() },
+                onPlayerNext = { recitationController.skipNext() },
+                onPlayerRepeat = { recitationController.cycleRepeat() },
+                onPlayerPlaylist = {
+                    if (route !is Route.Recitation) previousRouteBeforeRecitation = route
+                    route = Route.Recitation
+                },
+                onPlayerClose = { recitationController.stopAndClear() },
+                onToggleTranslation = {
+                    if (route is Route.HadithReader) {
+                        activeSheet = if (activeSheet == ActiveSheet.HADITH_TRANSLATION_PICKER) {
+                            ActiveSheet.NONE
+                        } else {
+                            ActiveSheet.HADITH_TRANSLATION_PICKER
+                        }
+                    } else {
+                        val next = !translationMode
+                        translationMode = next
+                        journalRepository.setTranslationMode(next)
+                    }
+                },
+                onSettingsClick = {
+                    activeSheet = if (activeSheet == ActiveSheet.SETTINGS) ActiveSheet.NONE else ActiveSheet.SETTINGS
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(end = 6.dp, top = 6.dp, bottom = 6.dp),
+            )
+        }
     }
+    }
+}
+
+@Composable
+private fun RightSideRail(
+    palette: SpacePalette,
+    backdrop: com.kyant.backdrop.Backdrop,
+    glassOpacity: Float,
+    rimGlow: Boolean,
+    showBack: Boolean,
+    showRecitation: Boolean = false,
+    playerBarActive: Boolean,
+    recitationPlaying: Boolean,
+    repeatMode: Int = androidx.media3.common.Player.REPEAT_MODE_OFF,
+    showTranslationToggle: Boolean,
+    onBackClick: () -> Unit,
+    onRecitationClick: () -> Unit = {},
+    onSearchClick: () -> Unit,
+    onPlayerOpenFull: () -> Unit,
+    onPlayerPrev: () -> Unit,
+    onPlayerPlayPause: () -> Unit,
+    onPlayerNext: () -> Unit,
+    onPlayerRepeat: () -> Unit = {},
+    onPlayerPlaylist: () -> Unit,
+    onPlayerClose: () -> Unit = {},
+    onToggleTranslation: () -> Unit,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(46.dp)
+            .fillMaxHeight()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Independent floating circular bubbles — matching portrait BottomMainBar split
+        if (showBack) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onBackClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                AlQuranIcons.Back(tint = palette.arabicInk, size = 16.dp)
+            }
+        } else {
+            Spacer(Modifier.height(6.dp))
+        }
+        if (playerBarActive) {
+            Column(
+                modifier = Modifier
+                    .width(40.dp)
+                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(30.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPrev),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.SkipPrev(tint = palette.englishInk, size = 14.dp) }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(palette.accentSoft)
+                        .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPlayPause),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (recitationPlaying) AlQuranIcons.Pause(tint = palette.accentText, size = 14.dp)
+                    else AlQuranIcons.Play(tint = palette.accentText, size = 14.dp)
+                }
+                Box(
+                    modifier = Modifier.size(30.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerNext),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.SkipNext(tint = palette.englishInk, size = 14.dp) }
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerRepeat),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val repTint = if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_OFF) palette.dimInk else palette.accent
+                    AlQuranIcons.Repeat(
+                        tint = repTint,
+                        repeatOne = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE,
+                        size = 13.dp,
+                    )
+                }
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPlaylist),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.Playlist(tint = palette.englishInk, size = 13.dp) }
+                Box(
+                    modifier = Modifier.size(26.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerOpenFull),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.ExpandCollapse(expand = true, tint = palette.dimInk, size = 11.dp) }
+                Box(
+                    modifier = Modifier.size(26.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerClose),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.Close(tint = palette.dimInk, size = 11.dp) }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                        .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.Search(tint = palette.arabicInk, size = 15.dp) }
+                if (showRecitation) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onRecitationClick),
+                        contentAlignment = Alignment.Center,
+                    ) { AlQuranIcons.Play(tint = palette.accentText, size = 15.dp) }
+                }
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (showTranslationToggle) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                        .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onToggleTranslation),
+                    contentAlignment = Alignment.Center,
+                ) { AlQuranIcons.ReadMode(active = false, tint = palette.englishInk, size = 15.dp) }
+            }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = 0)
+                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSettingsClick),
+                contentAlignment = Alignment.Center,
+            ) { AlQuranIcons.Settings(tint = palette.arabicInk, size = 15.dp) }
+        }
     }
 }
 
@@ -1517,70 +2749,61 @@ private fun HomeScreen(
     onOpenPonder: () -> Unit,
 ) {
     val silver = palette.emblemInk
-    Box(modifier = Modifier.fillMaxSize()) {
-        // App emblem pinned at top center
+    val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = if (isLandscape) 8.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (isLandscape) Arrangement.Top else Arrangement.Center,
+    ) {
+        // App emblem centered at top (smaller in landscape so pills fit comfortably)
         ThemedAppEmblem(
             palette = palette,
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .size(128.dp),
+                .padding(bottom = if (isLandscape) 6.dp else 18.dp)
+                .size(if (isLandscape) 72.dp else 128.dp),
         )
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text(
-                        text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-                        color = silver.copy(alpha = 0.78f),
-                        fontFamily = arabicFontFamily,
-                        fontSize = 24.sp,
-                        modifier = Modifier.padding(bottom = 34.dp),
-                    )
-                }
-                HomePill(
-                    palette = palette,
-                    arabicFontFamily = arabicFontFamily,
-                    silver = silver,
-                    title = "Quran",
-                    arabicLabel = "القرآن",
-                    meta = if (surahCount > 0) "$surahCount surahs" else "",
-                    onClick = onOpenQuran,
-                )
-                Spacer(Modifier.height(16.dp))
-                HomePill(
-                    palette = palette,
-                    arabicFontFamily = arabicFontFamily,
-                    silver = silver,
-                    title = "Hadith",
-                    arabicLabel = "الحديث",
-                    meta = "",
-                    onClick = onOpenHadith,
-                )
-                Spacer(Modifier.height(16.dp))
-                HomePill(
-                    palette = palette,
-                    arabicFontFamily = arabicFontFamily,
-                    silver = silver,
-                    title = "Recitation",
-                    arabicLabel = "التلاوة",
-                    meta = "",
-                    onClick = onOpenRecitation,
-                )
-                Spacer(Modifier.height(16.dp))
-                HomePill(
-                    palette = palette,
-                    arabicFontFamily = arabicFontFamily,
-                    silver = silver,
-                    title = "Ponder",
-                    arabicLabel = "تدبّر",
-                    meta = if (topicCount > 0) "$topicCount ${if (topicCount == 1) "ponder" else "ponders"}" else "",
-                    onClick = onOpenPonder,
-                )
-            },
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Text(
+                text = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+                color = silver.copy(alpha = 0.78f),
+                fontFamily = arabicFontFamily,
+                fontSize = if (isLandscape) 20.sp else 24.sp,
+                modifier = Modifier.padding(bottom = if (isLandscape) 16.dp else 34.dp),
+            )
+        }
+        HomePill(
+            palette = palette,
+            arabicFontFamily = arabicFontFamily,
+            silver = silver,
+            title = "Quran",
+            arabicLabel = "القرآن",
+            meta = if (surahCount > 0) "$surahCount surahs" else "",
+            onClick = onOpenQuran,
         )
+        Spacer(Modifier.height(if (isLandscape) 10.dp else 16.dp))
+        HomePill(
+            palette = palette,
+            arabicFontFamily = arabicFontFamily,
+            silver = silver,
+            title = "Hadith",
+            arabicLabel = "الحديث",
+            meta = "",
+            onClick = onOpenHadith,
+        )
+        Spacer(Modifier.height(if (isLandscape) 10.dp else 16.dp))
+        HomePill(
+            palette = palette,
+            arabicFontFamily = arabicFontFamily,
+            silver = silver,
+            title = "Ponder",
+            arabicLabel = "تدبّر",
+            meta = if (topicCount > 0) "$topicCount ${if (topicCount == 1) "ponder" else "ponders"}" else "",
+            onClick = onOpenPonder,
+        )
+        Spacer(Modifier.height(84.dp))
     }
 }
 
@@ -1627,7 +2850,7 @@ private fun HomePill(
 }
 
 @Composable
-private fun SpaceHeaderBadge(text: String, palette: SpacePalette, centered: Boolean = false) {
+internal fun SpaceHeaderBadge(text: String, palette: SpacePalette, centered: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1698,7 +2921,7 @@ private fun QuranSurahListScreen(
                     modifier = Modifier
                         .jellyClickable { onPickSurah(surah.number) }
                         .fillMaxWidth()
-                        .fastGlassRow(palette, RoundedCornerShape(16.dp), opacity = glassOpacity, rimGlow = rimGlow)
+                        .vellumSurface(palette, RoundedCornerShape(16.dp), strong = false)
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1753,455 +2976,6 @@ private fun QuranSurahListScreen(
     }
 }
 
-@Composable
-private fun SurahReaderScreen(
-    palette: SpacePalette,
-    mushafPaper: MushafPaper,
-    arabicFontFamily: androidx.compose.ui.text.font.FontFamily,
-    surahs: List<SurahMeta>,
-    sharedPages: Set<Int>,
-    initialSurah: Int,
-    initialAyah: Int? = null,
-    followRecitation: Boolean = false,
-    followAyah: Int? = null,
-    restoreLastPosition: Boolean,
-    savedItem: Int,
-    savedOffset: Int,
-    onPersistLastRead: (surah: Int, itemIndex: Int, scrollOffset: Int) -> Unit,
-    arabicSize: Int,
-    translationMode: Boolean,
-    translationSize: Int,
-    activeTranslations: Set<String>,
-    downloadedEditions: List<TranslationEdition>,
-    translationManager: TranslationManager,
-    tajweedEnabled: Boolean,
-    useMadani: Boolean,
-    madaniPack: MadaniPackManager,
-    quranRepository: QuranRepository,
-    onSwipingChanged: (Boolean) -> Unit = {},
-) {
-    if (surahs.isEmpty()) return
-    val effectiveUseMadani = useMadani && !translationMode && !followRecitation
-    val readerFontFamily = remember(translationMode, followRecitation, arabicFontFamily) {
-        if (translationMode || followRecitation) ArabicFont.SCHEHERAZADE.toFontFamily() else arabicFontFamily
-    }
-    val activeEditions = remember(downloadedEditions, activeTranslations) {
-        downloadedEditions.filter { it.id in activeTranslations }.ifEmpty {
-            listOf(translationManager.builtInSahih())
-        }
-    }
-    val paper = mushafColorsFor(mushafPaper, palette)
-    val density = LocalDensity.current
-    val screenWidthPx = with(density) { (LocalConfiguration.current.screenWidthDp - 44).dp.roundToPx() }.coerceAtLeast(480)
-    val isDarkPaper = mushafPaper == MushafPaper.DARK ||
-        mushafPaper == MushafPaper.BLACK ||
-        (mushafPaper == MushafPaper.AUTO && palette.mode != ThemeMode.LIGHT)
-    val initialPage = remember(initialSurah, surahs) {
-        (surahs.indexOfFirst { it.number == initialSurah }).coerceAtLeast(0)
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { surahs.size })
-    val activeMeta = surahs.getOrNull(pagerState.currentPage) ?: return
-
-    LaunchedEffect(pagerState.isScrollInProgress) {
-        onSwipingChanged(pagerState.isScrollInProgress)
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { onSwipingChanged(false) }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Surah metadata header over dark Space sky — keeps the paper card 100% exclusive to Mushaf text
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 12.dp, start = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = "${activeMeta.number}. ${activeMeta.nameEn}",
-                    color = palette.arabicInk,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${activeMeta.revelationLabel} · ${activeMeta.ayahCount} ayahs · ${activeMeta.juzSpanLabel}",
-                    color = palette.dimInk,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = activeMeta.nameAr,
-                    color = palette.arabicInk,
-                    fontFamily = arabicFontFamily,
-                    fontSize = 22.sp,
-                )
-            }
-        }
-
-        // Reverse layout so swipe LTR (right) goes to NEXT surah, swipe RTL (left) goes to PREVIOUS surah
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                pageSpacing = 14.dp,
-                beyondViewportPageCount = 1,
-            ) { page ->
-                val meta = surahs[page]
-                val listState = rememberLazyListState()
-                var ayahs by remember(meta.number) { mutableStateOf<List<SurahAyah>>(emptyList()) }
-                var pages by remember(meta.number) { mutableStateOf<List<Int>>(emptyList()) }
-                var highlightedAyah by remember(meta.number, initialSurah, initialAyah) {
-                    mutableStateOf(if (meta.number == initialSurah) initialAyah else null)
-                }
-                var extraTranslations by remember(meta.number) {
-                    mutableStateOf<Map<String, Map<Int, String>>>(emptyMap())
-                }
-
-                LaunchedEffect(listState.isScrollInProgress, highlightedAyah) {
-                    if (highlightedAyah != null && listState.isScrollInProgress) {
-                        highlightedAyah = null
-                    }
-                }
-
-                // Smoothly scroll to the currently playing ayah in Follow mode
-                LaunchedEffect(followRecitation, followAyah, ayahs.size) {
-                    if (followRecitation && followAyah != null && meta.number == initialSurah && ayahs.isNotEmpty()) {
-                        val idx = ayahs.indexOfFirst { it.ayah == followAyah }
-                        if (idx >= 0) listState.animateScrollToItem(idx)
-                    }
-                }
-
-                LaunchedEffect(meta.number, effectiveUseMadani, translationMode, activeTranslations) {
-                    if (effectiveUseMadani) {
-                        pages = quranRepository.getSurahPages(meta.number)
-                    } else {
-                        ayahs = quranRepository.getSurahArabicAyahs(meta.number)
-                    }
-                    if (translationMode) {
-                        val loaded = mutableMapOf<String, Map<Int, String>>()
-                        activeEditions.forEach { ed ->
-                            if (!ed.builtIn) {
-                                loaded[ed.id] = translationManager.loadSurahTranslations(ed.id, meta.number)
-                            }
-                        }
-                        extraTranslations = loaded
-                    }
-                    // Scroll to searched ayah, resume saved position, or start at top
-                    if (initialAyah != null && meta.number == initialSurah && !effectiveUseMadani && ayahs.isNotEmpty()) {
-                        val targetIdx = ayahs.indexOfFirst { it.ayah == initialAyah }
-                        if (targetIdx >= 0) listState.scrollToItem(targetIdx, 0) else listState.scrollToItem(0, 0)
-                    } else if (restoreLastPosition && meta.number == initialSurah && savedItem > 0) {
-                        listState.scrollToItem(savedItem, savedOffset)
-                    } else {
-                        listState.scrollToItem(0, 0)
-                    }
-                }
-
-                // Start tracking reading position after staying on this surah for 1 minute
-                LaunchedEffect(meta.number, pagerState.currentPage) {
-                    if (pagerState.currentPage != page) return@LaunchedEffect
-                    delay(60_000L)
-                    while (true) {
-                        onPersistLastRead(
-                            meta.number,
-                            listState.firstVisibleItemIndex,
-                            listState.firstVisibleItemScrollOffset,
-                        )
-                        delay(5_000L)
-                    }
-                }
-
-                val isScrollable = listState.canScrollForward || listState.canScrollBackward
-
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    // Solid Mushaf paper card — hugs exact height & centers ANY surah shorter than screen;
-                    // longer surahs fill and scroll top-to-bottom naturally.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { }
-                            .padding(bottom = if (isScrollable) 0.dp else 68.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight()
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(paper.background, RoundedCornerShape(22.dp))
-                                .border(1.dp, paper.border, RoundedCornerShape(22.dp))
-                                .padding(horizontal = if (effectiveUseMadani) 6.dp else 16.dp, vertical = if (effectiveUseMadani) 12.dp else 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            if (effectiveUseMadani) {
-                                items(pages, key = { "madani_page_${meta.number}_$it" }, contentType = { "madani_page" }) { pageNum ->
-                                    val isShared = pageNum in sharedPages
-                                    var bmp by remember(pageNum, meta.number, isShared, screenWidthPx) {
-                                        mutableStateOf(madaniPack.getCachedBitmap(pageNum, meta.number, isShared, screenWidthPx))
-                                    }
-                                    LaunchedEffect(pageNum, meta.number, isShared, screenWidthPx) {
-                                        if (bmp == null) {
-                                            bmp = madaniPack.renderPageBitmap(pageNum, meta.number, isShared, screenWidthPx)
-                                        }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        val rendered = bmp
-                                        if (rendered != null) {
-                                            Image(
-                                                bitmap = rendered.asImageBitmap(),
-                                                contentDescription = "Madani 1441H page $pageNum",
-                                                contentScale = ContentScale.FillWidth,
-                                                colorFilter = ColorFilter.tint(paper.ink),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier.fillMaxWidth().height(if (isShared) 190.dp else 380.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text("Page $pageNum", color = paper.metaInk, fontSize = 12.sp)
-                                            }
-                                        }
-                                        if (pageNum != pages.lastOrNull()) {
-                                            HorizontalDivider(color = paper.divider)
-                                        }
-                                    }
-                                }
-                                if (isScrollable) {
-                                    item(key = "surah_bottom_pad") { Spacer(Modifier.height(92.dp)) }
-                                }
-                                return@LazyColumn
-                            }
-
-                        // Show Bismillah as an unnumbered opening header for every surah except Al-Faatiha (1) and At-Tawbah (9)
-                        if (meta.number != 1 && meta.number != 9) {
-                            item(key = "bis_${meta.number}", contentType = "bismillah") {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                        Text(
-                                            text = QuranRepository.BISMILLAH_PREFIX.trim(),
-                                            color = paper.ink,
-                                            fontFamily = readerFontFamily,
-                                            fontSize = (arabicSize * 0.94f).sp,
-                                            lineHeight = (arabicSize * 1.95f).sp,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
-                                    HorizontalDivider(color = paper.divider)
-                                }
-                            }
-                        }
-
-                        items(ayahs, key = { it.key }, contentType = { "ayah_row" }) { a ->
-                            val cleanText = remember(a.arabicUthmani, meta.number, a.ayah) {
-                                val withoutBis = if (
-                                    meta.number != 1 &&
-                                    meta.number != 9 &&
-                                    a.ayah == 1 &&
-                                    a.arabicUthmani.startsWith(QuranRepository.BISMILLAH_PREFIX)
-                                ) {
-                                    a.arabicUthmani.removePrefix(QuranRepository.BISMILLAH_PREFIX).trim()
-                                } else {
-                                    a.arabicUthmani
-                                }
-                                // Strip decorative Rub-el-Hizb print marker (U+06DE); preserve tajwid silent zero (U+06DF)
-                                withoutBis.replace("\u06DE", "").replace("  ", " ").trim()
-                            }
-                            val displayText = remember(a.tajweedText, cleanText, meta.number, a.ayah, tajweedEnabled, isDarkPaper) {
-                                if (tajweedEnabled && a.tajweedText.isNotEmpty()) {
-                                    val stripped = if (meta.number != 1 && meta.number != 9 && a.ayah == 1) {
-                                        // Strip tagged Bismillah prefix (first 4 words in quran-tajweed)
-                                        a.tajweedText.split(" ", limit = 5).let { parts ->
-                                            if (parts.size >= 5) parts[4].trim() else a.tajweedText
-                                        }
-                                    } else {
-                                        a.tajweedText
-                                    }
-                                    parseTajweed(stripped, isDarkPaper = isDarkPaper)
-                                } else {
-                                    AnnotatedString(cleanText)
-                                }
-                            }
-                            // Separate right-margin ayah number column keeps pure RTL Arabic shaping intact
-                            // and prevents waqf marks (قلى/صلى/ج) from ever colliding with ﴿N﴾.
-                            val isHighlightedAyah = highlightedAyah != null && a.ayah == highlightedAyah
-                            val isFollowAyah = followRecitation && followAyah != null && a.ayah == followAyah && meta.number == initialSurah
-                            val pourAlpha = remember(a.key) { androidx.compose.animation.core.Animatable(0f) }
-                            LaunchedEffect(isHighlightedAyah, isFollowAyah) {
-                                if (isHighlightedAyah || isFollowAyah) {
-                                    pourAlpha.animateTo(
-                                        if (isHighlightedAyah) 1f else 0.65f,
-                                        tween(durationMillis = if (isFollowAyah) 360 else 280, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-                                    )
-                                } else {
-                                    pourAlpha.animateTo(
-                                        0f,
-                                        tween(durationMillis = 280, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (isHighlightedAyah) {
-                                            Modifier.clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                            ) { highlightedAyah = null }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .drawBehind {
-                                        val alpha = pourAlpha.value
-                                        if (alpha > 0.005f) {
-                                            val bleedX = 12.dp.toPx()
-                                            val bleedY = 6.dp.toPx()
-                                            val rx = size.width * 0.5f + bleedX
-                                            val ry = size.height * 0.5f + bleedY
-                                            val cx = size.width * 0.5f
-                                            val cy = size.height * 0.48f
-                                            val isLightMode = palette.mode == ThemeMode.LIGHT
-                                            val centerCol = if (isLightMode) {
-                                                palette.accent.copy(alpha = 0.34f * alpha)
-                                            } else {
-                                                palette.accent.copy(alpha = 0.30f * alpha)
-                                            }
-                                            val midCol = palette.accent.copy(alpha = (if (isLightMode) 0.22f else 0.18f) * alpha)
-                                            val edgeCol = palette.accent.copy(alpha = 0.08f * alpha)
-                                            val cr = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
-                                            val tl = Offset(-bleedX, -bleedY)
-                                            val sz = androidx.compose.ui.geometry.Size(size.width + bleedX * 2f, size.height + bleedY * 2f)
-                                            drawRoundRect(
-                                                brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                                                    colorStops = arrayOf(
-                                                        0.0f to centerCol,
-                                                        0.55f to midCol,
-                                                        1.0f to edgeCol,
-                                                    ),
-                                                    center = Offset(cx, cy),
-                                                    radius = maxOf(rx, ry),
-                                                ),
-                                                topLeft = tl,
-                                                size = sz,
-                                                cornerRadius = cr,
-                                            )
-                                            drawRoundRect(
-                                                color = palette.accent.copy(alpha = 0.55f * alpha),
-                                                topLeft = tl,
-                                                size = sz,
-                                                cornerRadius = cr,
-                                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
-                                            )
-                                        }
-                                    },
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                        Text(
-                                            text = displayText,
-                                            color = paper.ink,
-                                            fontFamily = readerFontFamily,
-                                            fontSize = arabicSize.sp,
-                                            // Generous line height prevents tall diacritics (shadda/maddah/kasra) from colliding
-                                            lineHeight = (arabicSize * 2.15f).sp,
-                                            textAlign = TextAlign.Right,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .width(44.dp)
-                                            .padding(top = (arabicSize * 0.34f).dp),
-                                        contentAlignment = Alignment.TopCenter,
-                                    ) {
-                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                            Text(
-                                                text = "\uFD3E${a.ayah}\uFD3F",
-                                                color = paper.badgeInk,
-                                                fontFamily = readerFontFamily,
-                                                fontSize = (arabicSize * 0.62f).coerceIn(13f, 18f).sp,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                }
-                                if (translationMode) {
-                                    val showLabels = activeEditions.size > 1
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        activeEditions.forEach { ed ->
-                                            val trText = if (ed.builtIn) {
-                                                a.englishSahih
-                                            } else {
-                                                extraTranslations[ed.id]?.get(a.ayah).orEmpty()
-                                            }
-                                            if (trText.isNotBlank()) {
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    if (showLabels) {
-                                                        Text(
-                                                            text = ed.shortLabel.uppercase(),
-                                                            color = paper.metaInk,
-                                                            fontSize = 9.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            letterSpacing = 0.6.sp,
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = trText,
-                                                        color = paper.ink.copy(alpha = 0.86f),
-                                                        fontSize = translationSize.sp,
-                                                        lineHeight = (translationSize * 1.50f).sp,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                if (a.ayah != ayahs.lastOrNull()?.ayah) {
-                                    HorizontalDivider(color = paper.divider)
-                                }
-                            }
-                        }
-                        if (isScrollable) {
-                            item(key = "surah_bottom_pad") { Spacer(Modifier.height(92.dp)) }
-                        }
-                    }
-                        DraggableScrollbar(
-                            listState = listState,
-                            thumbColor = paper.badgeInk,
-                            activeThumbColor = paper.ink,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(top = 16.dp, bottom = 84.dp, end = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun EntriesScreen(
@@ -2211,13 +2985,66 @@ private fun EntriesScreen(
     topicName: String,
     entries: List<JournalEntry>,
     onPickEntry: (JournalEntry) -> Unit,
+    newEntryIds: Set<String> = emptySet(),
+    newPopupText: String? = null,
+    onClickNewPopup: () -> Unit = {},
+    reducedMotion: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     Column(modifier = Modifier.fillMaxSize()) {
         SpaceHeaderBadge(topicName, palette)
+        AnimatedVisibility(
+            visible = !newPopupText.isNullOrBlank(),
+            enter = if (reducedMotion) fadeIn(tween(150)) else (
+                slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                    initialOffsetY = { -it / 2 },
+                ) + scaleIn(initialScale = 0.9f, animationSpec = tween(260)) + fadeIn(tween(220))
+            ),
+            exit = if (reducedMotion) fadeOut(tween(120)) else (
+                slideOutVertically(animationSpec = tween(220), targetOffsetY = { -it / 2 }) +
+                    scaleOut(targetScale = 0.94f, animationSpec = tween(180)) + fadeOut(tween(180))
+            ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .jellyClickable { onClickNewPopup() }
+                    .clip(CircleShape)
+                    .background(palette.accentSoft)
+                    .border(1.dp, palette.accent.copy(alpha = 0.45f), CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                )
+                Text(
+                    text = newPopupText.orEmpty(),
+                    color = palette.accentText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "Open",
+                    color = palette.accentText.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
         Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(entries, key = { it.id }) { entry ->
+                val isNew = entry.id in newEntryIds
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2235,6 +3062,23 @@ private fun EntriesScreen(
                         lineHeight = 19.sp,
                         modifier = Modifier.weight(1f).padding(end = 12.dp),
                     )
+                    if (isNew) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .clip(CircleShape)
+                                .background(palette.accentSoft)
+                                .border(1.dp, palette.accent.copy(alpha = 0.4f), CircleShape)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "NEW",
+                                color = palette.accentText,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                     Text(text = entry.date, color = palette.dimInk, fontSize = 11.sp)
                 }
             }
@@ -2251,266 +3095,6 @@ private fun EntriesScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EntryReaderScreen(
-    palette: SpacePalette,
-    entry: JournalEntry,
-    ayahMap: Map<String, Ayah>,
-    arabicSize: Int,
-    translationSize: Int,
-    arabicFontFamily: androidx.compose.ui.text.font.FontFamily?,
-) {
-    var footnotesOpen by remember(entry.id) { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-
-    // Auto-scroll to bottom on expand, gently back up on collapse
-    LaunchedEffect(footnotesOpen) {
-        if (footnotesOpen) {
-            delay(120)
-            scrollState.animateScrollTo(scrollState.maxValue)
-        } else if (scrollState.value > 0) {
-            scrollState.animateScrollTo((scrollState.value - 220).coerceAtLeast(0))
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState),
-    ) {
-        SpaceHeaderBadge(entry.ref, palette)
-
-        Text(
-            text = entry.title,
-            color = palette.arabicInk,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 24.sp,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = entry.subtitle,
-            color = palette.dimInk,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-        )
-
-        if (entry.tags.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                entry.tags.forEach { tag ->
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.chipBg)
-                            .border(1.dp, palette.divider, CircleShape)
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                    ) {
-                        Text(text = tag, color = palette.englishInk, fontSize = 10.sp)
-                    }
-                }
-            }
-        }
-
-        // Single opaque unified reading card for ayahs + prose
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp)
-                .solidReadingSurface(palette, RoundedCornerShape(22.dp))
-                .padding(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            entry.ayahKeys.forEachIndexed { idx, key ->
-                val ayah = ayahMap[key]
-                if (ayah != null) {
-                    val ar = if (
-                        entry.stripBismillahFirst &&
-                        idx == 0 &&
-                        ayah.arabicUthmani.startsWith(QuranRepository.BISMILLAH_PREFIX)
-                    ) {
-                        ayah.arabicUthmani.removePrefix(QuranRepository.BISMILLAH_PREFIX).trim()
-                    } else {
-                        ayah.arabicUthmani
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = key,
-                            color = palette.accentText,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.5.sp,
-                        )
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                            Text(
-                                text = ar,
-                                color = palette.arabicInk,
-                                fontFamily = arabicFontFamily,
-                                fontSize = (if (ar.length > 90) arabicSize - 4 else arabicSize - 1).coerceAtLeast(16).sp,
-                                lineHeight = (if (ar.length > 90) arabicSize * 1.65f else arabicSize * 1.95f).sp,
-                                textAlign = TextAlign.Right,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Text(
-                            text = ayah.englishSahih,
-                            color = palette.englishInk,
-                            fontSize = translationSize.sp,
-                            lineHeight = (translationSize * 1.62f).sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        HorizontalDivider(color = palette.divider)
-                    }
-                }
-            }
-
-            // Embedded offline interactive visual sits above prose always
-            if (entry.visualAsset.isNotBlank()) {
-                PonderVisualCard(
-                    assetPath = entry.visualAsset,
-                    palette = palette,
-                )
-            }
-
-            entry.sections.forEach { section ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = section.label.uppercase(),
-                        color = palette.accentText,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                    )
-                    Text(
-                        text = section.body,
-                        color = palette.englishInk,
-                        fontSize = translationSize.sp,
-                        lineHeight = (translationSize * 1.62f).sp,
-                    )
-                }
-            }
-        }
-
-        // Separate solid Footnotes & Sources accordion (collapsed by default)
-        Spacer(Modifier.height(12.dp))
-        ExpandableSection(
-            palette = palette,
-            title = "Footnotes & Sources",
-            summary = "",
-            expanded = footnotesOpen,
-            solid = true,
-            onToggle = {
-                footnotesOpen = !footnotesOpen
-                scope.launch { /* handled by LaunchedEffect */ }
-            },
-        ) {
-            if (entry.footnotes.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    entry.footnotes.forEach { note ->
-                        Text(
-                            text = note,
-                            color = palette.dimInk,
-                            fontSize = 11.5.sp,
-                            lineHeight = 17.sp,
-                        )
-                    }
-                }
-            } else {
-                val refs = if (entry.ayahKeys.isNotEmpty()) {
-                    entry.ayahKeys.joinToString(", ")
-                } else {
-                    "Corpus query (DuckDB morphology)"
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("[1] Ayahs: $refs", color = palette.dimInk, fontSize = 11.5.sp, lineHeight = 17.sp)
-                    Text(
-                        "[2] Text: Uthmani Hafs & Sahih International (quran_core.db)",
-                        color = palette.dimInk,
-                        fontSize = 11.5.sp,
-                        lineHeight = 17.sp,
-                    )
-                    Text(
-                        "[3] Entry date: ${entry.date} · ${entry.sections.size} note block(s)",
-                        color = palette.dimInk,
-                        fontSize = 11.5.sp,
-                        lineHeight = 17.sp,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(96.dp))
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun PonderVisualCard(
-    assetPath: String,
-    palette: SpacePalette,
-) {
-    var contentHeightDp by remember(assetPath) { mutableIntStateOf(520) }
-    val themeName = if (palette.mode == ThemeMode.LIGHT) "light" else "dark"
-    val bgColorInt = AndroidColor.parseColor(if (palette.mode == ThemeMode.LIGHT) "#F4F6F4" else "#0A0F0D")
-    val applyThemeJs = "document.documentElement.dataset.theme='$themeName';"
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.readerSolid)
-            .border(1.dp, palette.divider, RoundedCornerShape(16.dp)),
-    ) {
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(contentHeightDp.dp),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    setBackgroundColor(bgColorInt)
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.allowFileAccess = true
-                    settings.loadWithOverviewMode = false
-                    settings.useWideViewPort = false
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            view?.evaluateJavascript(
-                                "document.documentElement.dataset.theme=window.__qsTheme||'$themeName';",
-                                null,
-                            )
-                            view?.postDelayed({
-                                view.evaluateJavascript("document.documentElement.scrollHeight") { raw ->
-                                    val h = raw?.trim('"')?.toFloatOrNull()?.toInt()
-                                    if (h != null && h > 100) {
-                                        contentHeightDp = (h + 8).coerceIn(360, 900)
-                                    }
-                                }
-                            }, 200)
-                        }
-                    }
-                    loadUrl("file:///android_asset/$assetPath")
-                }
-            },
-            update = { webView ->
-                webView.setBackgroundColor(bgColorInt)
-                val target = "file:///android_asset/$assetPath"
-                if (webView.url != target) {
-                    webView.loadUrl(target)
-                }
-                webView.evaluateJavascript("window.__qsTheme='$themeName';$applyThemeJs", null)
-            },
-        )
-    }
-}
 
 @Composable
 private fun BottomMainBar(
@@ -2520,9 +3104,18 @@ private fun BottomMainBar(
     glassBlur: Int,
     rimGlow: Boolean,
     showBack: Boolean,
+    showBookmark: Boolean = false,
     showBook: Boolean,
+    onBookmarkClick: () -> Unit = {},
     showRecitation: Boolean = false,
     recitationPlaying: Boolean = false,
+    playerBarActive: Boolean = false,
+    showSwitchPill: Boolean = false,
+    onSwitchClick: () -> Unit = {},
+    playerTitle: String = "",
+    playerSubtitle: String = "",
+    repeatMode: Int = androidx.media3.common.Player.REPEAT_MODE_OFF,
+    seekFraction: Float = 0f,
     showTranslationToggle: Boolean,
     translationMode: Boolean,
     backHoldMs: Int,
@@ -2531,6 +3124,13 @@ private fun BottomMainBar(
     onBackLongClick: () -> Unit,
     onBookClick: () -> Unit,
     onRecitationClick: () -> Unit = {},
+    onPlayerOpenFull: () -> Unit = {},
+    onPlayerPrev: () -> Unit = {},
+    onPlayerPlayPause: () -> Unit = {},
+    onPlayerNext: () -> Unit = {},
+    onPlayerRepeat: () -> Unit = {},
+    onPlayerPlaylist: () -> Unit = {},
+    onPlayerClose: () -> Unit = {},
     onToggleTranslation: () -> Unit,
     onLongPressTranslation: () -> Unit,
     onSearchClick: () -> Unit,
@@ -2561,10 +3161,10 @@ private fun BottomMainBar(
     var backPressed by remember { mutableStateOf(false) }
     var aaPressed by remember { mutableStateOf(false) }
 
-    // Borderless independent floating glass bubbles
+    // Borderless independent floating glass bubbles (Back / ReadMode / Settings stay untouched circular buttons)
     Row(
-        modifier = modifier.fillMaxWidth().height(50.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
         if (backSize > 1.dp) {
             Box(
@@ -2607,105 +3207,272 @@ private fun BottomMainBar(
             Spacer(Modifier.width(backGap))
         }
 
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(46.dp)
-                .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSearchClick)
-                .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            AlQuranIcons.Search(tint = palette.dimInk, size = 16.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(text = "Search", color = palette.dimInk, fontSize = 13.5.sp)
-        }
-
-        if (bookSize > 1.dp) {
-            Spacer(Modifier.width(bookGap))
-            Box(
+        if (playerBarActive) {
+            // Double-deck center pill: top = title/qari (tap -> full player), center divider = play progress, bottom = transport
+            Column(
                 modifier = Modifier
-                    .size(width = bookSize, height = 46.dp)
-                    .scale(bookScale)
-                    .alpha(bookAlpha)
-                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onBookClick)
-                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .glassSurface(palette, RoundedCornerShape(22.dp), opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
             ) {
-                AlQuranIcons.MushafBook(tint = palette.accentText, size = 18.dp)
-            }
-        }
-        if (recSize > 1.dp) {
-            Spacer(Modifier.width(recGap))
-            Box(
-                modifier = Modifier
-                    .size(width = recSize, height = 46.dp)
-                    .scale(recScale)
-                    .alpha(recAlpha)
-                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onRecitationClick)
-                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
-                    .then(if (recitationPlaying) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (recitationPlaying) {
-                    AlQuranIcons.Pause(tint = palette.accentText, size = 16.dp)
-                } else {
-                    AlQuranIcons.Play(tint = palette.emblemInk, size = 16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onPlayerOpenFull)
+                        .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text(
+                            text = playerTitle,
+                            color = palette.arabicInk,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = playerSubtitle,
+                            color = palette.dimInk,
+                            fontSize = 9.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerClose),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.Close(tint = palette.dimInk, size = 12.dp)
+                    }
+                }
+                // Center divider doubles as the play progress hairline (zero corner clipping)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp)
+                        .background(palette.divider)
+                        .drawBehind {
+                            val frac = seekFraction.coerceIn(0f, 1f)
+                            if (frac > 0.002f) {
+                                drawRect(
+                                    color = palette.accent,
+                                    size = androidx.compose.ui.geometry.Size(size.width * frac, size.height),
+                                )
+                            }
+                        },
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    Box(
+                        modifier = Modifier.size(30.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPrev),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.SkipPrev(tint = palette.englishInk, size = 15.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(palette.accentSoft)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPlayPause),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (recitationPlaying) {
+                            AlQuranIcons.Pause(tint = palette.accentText, size = 15.dp)
+                        } else {
+                            AlQuranIcons.Play(tint = palette.accentText, size = 15.dp)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.size(30.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerNext),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.SkipNext(tint = palette.englishInk, size = 15.dp)
+                    }
+                    Box(
+                        modifier = Modifier.size(28.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerRepeat),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val repTint = if (repeatMode == androidx.media3.common.Player.REPEAT_MODE_OFF) palette.dimInk else palette.accent
+                        AlQuranIcons.Repeat(
+                            tint = repTint,
+                            repeatOne = repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE,
+                            size = 14.dp,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(28.dp).clip(CircleShape).jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onPlayerPlaylist),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.Playlist(tint = palette.englishInk, size = 15.dp)
+                    }
                 }
             }
-        }
-        if (trSize > 1.dp) {
-            Spacer(Modifier.width(trGap))
-            Box(
+        } else {
+            Row(
                 modifier = Modifier
-                    .size(width = trSize, height = 46.dp)
-                    .scale(trScale)
-                    .alpha(trAlpha)
-                    .jellyPressScale(aaPressed)
-                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
-                    .then(if (translationMode) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier)
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            aaPressed = true
-                            val up = withTimeoutOrNull(320L) {
-                                waitForUpOrCancellation()
-                            }
-                            if (up == null) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongPressTranslation()
-                                waitForUpOrCancellation()
-                                aaPressed = false
-                            } else {
-                                aaPressed = false
-                                onToggleTranslation()
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center,
+                    .weight(1f)
+                    .height(46.dp)
+                    .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSearchClick)
+                    .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                AlQuranIcons.ReadMode(
-                    active = translationMode,
-                    tint = if (translationMode) palette.accentText else palette.englishInk,
-                    size = 18.dp,
-                )
+                AlQuranIcons.Search(tint = palette.dimInk, size = 16.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(text = "Search", color = palette.dimInk, fontSize = 13.5.sp)
             }
         }
 
-        Spacer(Modifier.width(10.dp))
-
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSettingsClick)
-                .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
-                .then(if (settingsOpen) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.padding(start = 10.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AlQuranIcons.Settings(
-                tint = if (settingsOpen) palette.accentText else palette.englishInk,
-                size = 18.dp,
-            )
+            AnimatedVisibility(
+                visible = showSwitchPill && playerBarActive,
+                enter = fadeIn(tween(170)) +
+                    slideInHorizontally(spring(dampingRatio = 0.58f, stiffness = 380f)) { -it / 2 } +
+                    scaleIn(
+                        spring(dampingRatio = 0.58f, stiffness = 380f),
+                        initialScale = 0.45f,
+                        transformOrigin = TransformOrigin(0f, 0.5f),
+                    ),
+                exit = fadeOut(tween(140)) +
+                    slideOutHorizontally(tween(220)) { -it / 2 } +
+                    scaleOut(tween(220), targetScale = 0.45f, transformOrigin = TransformOrigin(0f, 0.5f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSwitchClick)
+                        .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
+                        .border(1.4.dp, palette.accent, CircleShape)
+                        .padding(horizontal = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    AlQuranIcons.Repeat(tint = palette.accentText, size = 13.dp)
+                    Text(
+                        text = "Switch",
+                        color = palette.accentText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showBookmark) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onBookmarkClick)
+                            .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.Bookmark(filled = false, tint = palette.emblemInk, size = 17.dp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                if (bookSize > 1.dp) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = bookSize, height = 46.dp)
+                            .scale(bookScale)
+                            .alpha(bookAlpha)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onBookClick)
+                            .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.MushafBook(tint = palette.accentText, size = 18.dp)
+                    }
+                    Spacer(Modifier.width(bookGap))
+                }
+                if (recSize > 1.dp) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = recSize, height = 46.dp)
+                            .scale(recScale)
+                            .alpha(recAlpha)
+                            .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onRecitationClick)
+                            .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
+                            .then(if (recitationPlaying) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (recitationPlaying) {
+                            AlQuranIcons.Pause(tint = palette.accentText, size = 16.dp)
+                        } else {
+                            AlQuranIcons.Play(tint = palette.emblemInk, size = 16.dp)
+                        }
+                    }
+                    Spacer(Modifier.width(recGap))
+                }
+                if (trSize > 1.dp) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = trSize, height = 46.dp)
+                            .scale(trScale)
+                            .alpha(trAlpha)
+                            .jellyPressScale(aaPressed)
+                            .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
+                            .then(if (translationMode) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier)
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    aaPressed = true
+                                    val up = withTimeoutOrNull(320L) {
+                                        waitForUpOrCancellation()
+                                    }
+                                    if (up == null) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onLongPressTranslation()
+                                        waitForUpOrCancellation()
+                                        aaPressed = false
+                                    } else {
+                                        aaPressed = false
+                                        onToggleTranslation()
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AlQuranIcons.ReadMode(
+                            active = translationMode,
+                            tint = if (translationMode) palette.accentText else palette.englishInk,
+                            size = 18.dp,
+                        )
+                    }
+                    Spacer(Modifier.width(trGap))
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .jellyClickable(scaleOnPress = true, clipShape = CircleShape, onClick = onSettingsClick)
+                        .glassSurface(palette, CircleShape, opacity = glassOpacity, rimGlow = rimGlow, strong = true, backdrop = backdrop, blurDp = glassBlur)
+                        .then(if (settingsOpen) Modifier.border(1.dp, palette.accent, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AlQuranIcons.Settings(
+                        tint = if (settingsOpen) palette.accentText else palette.englishInk,
+                        size = 18.dp,
+                    )
+                }
+            }
         }
     }
 }
@@ -2778,7 +3545,7 @@ private fun TranslationPickerSheet(
                         fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
                     )
                     Text(
-                        text = if (ed.builtIn) "Built-in offline" else ed.language.uppercase(),
+                        text = if (ed.builtIn) "Included" else ed.language.uppercase(),
                         color = palette.dimInk,
                         fontSize = 10.5.sp,
                     )

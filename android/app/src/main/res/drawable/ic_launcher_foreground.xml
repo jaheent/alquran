@@ -7,8 +7,8 @@
     <!-- 9C Kufic القرآن (Sundus & Fiddah Light: #F4F6F4 / #2A5244, no mihrab arc) -->
     <!-- Scaled cleanly inside the 66dp Android adaptive icon safe circle -->
     <group
-        android:translateX="10.48"
-        android:translateY="13.50"
+        android:translateX="11.16"
+        android:translateY="7.50"
         android:scaleX="0.17"
         android:scaleY="0.17">
         <!-- Alif (ا) -->

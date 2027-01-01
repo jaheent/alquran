@@ -6,7 +6,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 SRC_DB = BASE_DIR / "data" / "quran.db"
-OUT_DB = BASE_DIR.parent / "android" / "app" / "src" / "main" / "assets" / "hadith_core.db"
+OUT_DB = BASE_DIR / "data" / "hadith_core.db"
 
 
 def main() -> None:

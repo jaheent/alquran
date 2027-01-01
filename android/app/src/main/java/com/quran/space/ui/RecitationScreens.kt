@@ -26,6 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +86,7 @@ internal fun RecitationScreen(
     onCycleRepeat: () -> Unit,
     onDownloadActiveSurah: (Int) -> Unit,
     onFollowSurah: (Int) -> Unit,
+    onMinimize: () -> Unit = {},
 ) {
     val activeSurahNum = state.surahNumber ?: 1
     val activeMeta = remember(surahs, activeSurahNum) {
@@ -100,11 +108,74 @@ internal fun RecitationScreen(
     val isActiveDownloaded = activeSurahNum in downloadedSurahs
     val isDownloadingActive = downloadingSurah == activeSurahNum
 
+    val listState = rememberLazyListState()
+    val minimizeConnection = remember(listState, onMinimize) {
+        var pulledDown = 0f
+        var fired = false
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f) {
+                    pulledDown = 0f
+                    fired = false
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                if (atTop && available.y > 0f && source == NestedScrollSource.UserInput && !fired) {
+                    pulledDown += available.y
+                    if (pulledDown > 110f) {
+                        fired = true
+                        pulledDown = 0f
+                        onMinimize()
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp),
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .nestedScroll(minimizeConnection),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item(key = "drag_handle") {
+            var draggedY by remember { mutableStateOf(0f) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { draggedY = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                draggedY += dragAmount
+                                if (draggedY > 90f) {
+                                    draggedY = -9999f
+                                    onMinimize()
+                                }
+                            },
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(palette.divider),
+                )
+            }
+        }
         item(key = "qari_chip") {
             Row(
                 modifier = Modifier
@@ -148,42 +219,6 @@ internal fun RecitationScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Full Surah / Ayah-by-Ayah toggle
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(palette.chipBg)
-                        .border(1.dp, palette.divider, CircleShape)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    RecitationMode.entries.forEach { m ->
-                        val supported = if (m == RecitationMode.FULL_SURAH) state.reciter.supportsFullSurah else state.reciter.supportsAyahByAyah
-                        val selected = state.mode == m
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(if (selected) palette.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
-                                .jellyClickable(enabled = supported) { onSetMode(m) }
-                                .padding(vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = m.label,
-                                color = when {
-                                    selected -> palette.accentText
-                                    supported -> palette.dimInk
-                                    else -> palette.dimInk.copy(alpha = 0.4f)
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-
                 // Active Surah Arabic + English
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -595,7 +630,7 @@ internal fun ReciterPickerSheet(
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             if (query.isEmpty()) {
-                Text("Search featured & live Qaris…", color = palette.dimInk, fontSize = 12.5.sp)
+                Text("Search reciters…", color = palette.dimInk, fontSize = 12.5.sp)
             }
             BasicTextField(
                 value = query,
@@ -608,7 +643,7 @@ internal fun ReciterPickerSheet(
         }
 
         if (catalogLoading && catalog.size <= 6) {
-            Text("Loading full Qari catalog…", color = palette.dimInk, fontSize = 11.5.sp)
+            Text("Loading reciters…", color = palette.dimInk, fontSize = 11.5.sp)
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {

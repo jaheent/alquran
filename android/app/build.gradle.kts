@@ -12,8 +12,8 @@ android {
         applicationId = "com.alquran.space"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     buildTypes {
@@ -68,4 +68,5 @@ dependencies {
     implementation("androidx.media3:media3-session:1.5.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

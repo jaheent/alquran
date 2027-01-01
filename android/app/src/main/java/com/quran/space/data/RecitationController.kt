@@ -37,7 +37,7 @@ data class RecitationUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val playbackSpeed: Float = 1.0f,
-    val repeatMode: Int = Player.REPEAT_MODE_ALL,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val error: String? = null,
 )
 
@@ -56,6 +56,8 @@ class RecitationController(
     private var pendingPlay: (() -> Unit)? = null
     private var tickerJob: Job? = null
     private var currentSurahs: List<SurahMeta> = emptyList()
+    private var activeTimings: List<AyahTiming> = emptyList()
+    private var activeTimingsKey: String = ""
 
     private val _state = MutableStateFlow(RecitationUiState())
     val state: StateFlow<RecitationUiState> = _state.asStateFlow()
@@ -158,20 +160,39 @@ class RecitationController(
         tickerJob = scope.launch {
             while (isActive) {
                 val mc = controller
-                if (mc != null && mc.isPlaying && _state.value.surahNumber != null) {
+                val curState = _state.value
+                val sNum = curState.surahNumber
+                if (mc != null && mc.isPlaying && sNum != null) {
+                    val pos = mc.currentPosition.coerceAtLeast(0L)
+                    val dur = mc.duration.coerceAtLeast(0L)
+                    val key = "${curState.reciter.id}:$sNum"
+                    if (curState.mode == RecitationMode.FULL_SURAH && key != activeTimingsKey) {
+                        activeTimingsKey = key
+                        activeTimings = repository.loadSurahTimings(curState.reciter.id, sNum)
+                    }
+                    val trackedAyah = if (curState.mode == RecitationMode.FULL_SURAH && activeTimings.isNotEmpty()) {
+                        activeTimings.lastOrNull { pos >= it.fromMs && pos < it.toMs }?.ayah
+                            ?: activeTimings.lastOrNull { pos >= it.fromMs }?.ayah
+                            ?: curState.currentAyah
+                    } else {
+                        curState.currentAyah
+                    }
                     _state.update {
                         it.copy(
-                            positionMs = mc.currentPosition.coerceAtLeast(0L),
-                            durationMs = mc.duration.coerceAtLeast(0L),
+                            positionMs = pos,
+                            durationMs = dur,
+                            currentAyah = trackedAyah,
                         )
                     }
                 }
-                delay(350L)
+                delay(160L)
             }
         }
     }
 
     fun selectReciter(reciter: Reciter) {
+        activeTimings = emptyList()
+        activeTimingsKey = ""
         val currentMode = _state.value.mode
         val resolvedMode = when {
             currentMode == RecitationMode.FULL_SURAH && reciter.supportsFullSurah -> RecitationMode.FULL_SURAH
@@ -231,7 +252,9 @@ class RecitationController(
                     .build()
             }
         } else {
-            surahs.mapNotNull { s ->
+            // Respect REPEAT_MODE_OFF: only queue the active surah so playback stops cleanly at its end.
+            val targetSurahs = if (_state.value.repeatMode == Player.REPEAT_MODE_OFF) listOf(meta) else surahs
+            targetSurahs.mapNotNull { s ->
                 val uri = repository.surahPlayableUri(rec, s.number) ?: return@mapNotNull null
                 val extras = Bundle().apply {
                     putInt("surah", s.number)
@@ -252,7 +275,13 @@ class RecitationController(
         }
 
         if (items.isEmpty()) {
-            _state.update { it.copy(error = "No audio available for this Qari and mode.") }
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    error = "Not downloaded yet. Open Settings → Recitation to download offline.",
+                )
+            }
             return
         }
 
@@ -307,13 +336,52 @@ class RecitationController(
     }
 
     fun cycleRepeat() {
-        val next = when (_state.value.repeatMode) {
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-            else -> Player.REPEAT_MODE_ALL
+        val mc = controller
+        val prev = _state.value.repeatMode
+        val next = when (prev) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+            else -> Player.REPEAT_MODE_OFF
         }
-        controller?.repeatMode = next
+        mc?.repeatMode = next
         _state.update { it.copy(repeatMode = next) }
+
+        // Mutate the queue IN PLACE (never setMediaItems/prepare) so audio never glitches.
+        val activeSurah = _state.value.surahNumber
+        if (mc == null || activeSurah == null || currentSurahs.isEmpty() || _state.value.mode != RecitationMode.FULL_SURAH) {
+            return
+        }
+        val rec = _state.value.reciter
+        val curIndex = mc.currentMediaItemIndex
+        val buildItem: (SurahMeta) -> MediaItem? = { s ->
+            repository.surahPlayableUri(rec, s.number)?.let { uri ->
+                MediaItem.Builder()
+                    .setUri(uri)
+                    .setMediaId("${rec.id}_${s.number}")
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle("${s.number}. ${s.nameEn}")
+                            .setArtist(rec.nameEn)
+                            .setExtras(Bundle().apply { putInt("surah", s.number); putInt("ayah", 0) })
+                            .build(),
+                    )
+                    .build()
+            }
+        }
+
+        if (next == Player.REPEAT_MODE_ALL && mc.mediaItemCount == 1) {
+            val allPos = currentSurahs.indexOfFirst { it.number == activeSurah }
+            if (allPos >= 0) {
+                val before = currentSurahs.take(allPos).mapNotNull(buildItem)
+                val after = currentSurahs.drop(allPos + 1).mapNotNull(buildItem)
+                if (after.isNotEmpty()) mc.addMediaItems(curIndex + 1, after)
+                if (before.isNotEmpty()) mc.addMediaItems(0, before)
+            }
+        } else if (next == Player.REPEAT_MODE_OFF && mc.mediaItemCount > 1) {
+            val count = mc.mediaItemCount
+            if (curIndex + 1 < count) mc.removeMediaItems(curIndex + 1, count)
+            if (curIndex > 0) mc.removeMediaItems(0, curIndex)
+        }
     }
 
     fun stopAndClear() {
@@ -330,6 +398,10 @@ class RecitationController(
                 error = null,
             )
         }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(error = null) }
     }
 
     fun release() {

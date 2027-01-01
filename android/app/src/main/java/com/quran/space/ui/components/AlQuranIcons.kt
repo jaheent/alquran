@@ -394,4 +394,77 @@ object AlQuranIcons {
             drawLine(tint, Offset(6f * s, 19f * s), Offset(18f * s, 19f * s), strokeWidth = 1.95.dp.toPx(), cap = StrokeCap.Round)
         }
     }
+
+    /** Qalam & Mīzān Playlist icon: 3 staggered reed-pen lines + top-right nuqṭah. */
+    @Composable
+    fun Bookmark(
+        filled: Boolean = false,
+        tint: Color,
+        modifier: Modifier = Modifier,
+        size: Dp = 17.dp,
+    ) {
+        Canvas(modifier.size(size)) {
+            val s = this.size.minDimension / 24f
+            val sw = 2.0f * s
+            val path = Path().apply {
+                moveTo(6.5f * s, 4.5f * s)
+                lineTo(17.5f * s, 4.5f * s)
+                lineTo(17.5f * s, 19.5f * s)
+                lineTo(12f * s, 15.8f * s)
+                lineTo(6.5f * s, 19.5f * s)
+                if (filled) {
+                    close()
+                } else {
+                    // Open lifted gap near top-left (Qalam & Mīzān signature)
+                    lineTo(6.5f * s, 8.5f * s)
+                }
+            }
+            if (filled) {
+                drawPath(path, color = tint)
+            } else {
+                drawPath(path, color = tint, style = Stroke(sw))
+                drawCircle(color = tint, radius = 1.2f * s, center = Offset(12f * s, 9.5f * s))
+            }
+        }
+    }
+
+    /**
+     * Signature Nuqṭah Diamond anchor pin — exact calligraphic reed-pen rhombus
+     * used to pin exact reading spots across Quran, Hadith, and Ponder.
+     */
+    @Composable
+    fun NuqtahPin(
+        fillColor: Color,
+        ringColor: Color,
+        modifier: Modifier = Modifier,
+        size: Dp = 18.dp,
+    ) {
+        Canvas(modifier.size(size)) {
+            val s = this.size.minDimension / 24f
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val r = 7.2f * s
+            val diamond = Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + r, cy)
+                lineTo(cx, cy + r)
+                lineTo(cx - r, cy)
+                close()
+            }
+            drawPath(diamond, color = fillColor)
+            drawPath(diamond, color = ringColor, style = Stroke(width = 2.0f * s))
+        }
+    }
+
+    @Composable
+    fun Playlist(tint: Color, modifier: Modifier = Modifier, size: Dp = 15.dp) {
+        Canvas(modifier = modifier.size(size)) {
+            val s = this.size.minDimension / 24f
+            val sw = 2.0.dp.toPx()
+            drawLine(tint, Offset(5.5f * s, 7.5f * s), Offset(15.2f * s, 7.5f * s), strokeWidth = sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(5.5f * s, 12f * s), Offset(18.5f * s, 12f * s), strokeWidth = sw, cap = StrokeCap.Round)
+            drawLine(tint, Offset(5.5f * s, 16.5f * s), Offset(13.2f * s, 16.5f * s), strokeWidth = sw, cap = StrokeCap.Round)
+            drawCircle(tint, radius = 1.2f * s, center = Offset(18.4f * s, 7.5f * s))
+        }
+    }
 }

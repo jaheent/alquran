@@ -20,7 +20,6 @@ import com.kyant.backdrop.effects.vibrancy
 import com.quran.space.ui.theme.SpacePalette
 
 /** Provided at root so floating glass surfaces sample the live drifting Space sky (and content below sheets). */
-val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 val LocalGlassBlurPx = staticCompositionLocalOf { 16 }
 
 /**
@@ -139,14 +138,6 @@ fun Modifier.vellumSurface(
             shape = shape,
         )
 }
-
-/** Lighter list-row vellum modifier with zero per-frame shader overhead for 120Hz LazyColumn scrolling. */
-fun Modifier.fastGlassRow(
-    palette: SpacePalette,
-    shape: Shape,
-    opacity: Float,
-    rimGlow: Boolean,
-): Modifier = vellumSurface(palette = palette, shape = shape, strong = false)
 
 /** Solid non-transparent reading surface for distraction-free Quran & Ponder reading. */
 fun Modifier.solidReadingSurface(

@@ -17,6 +17,7 @@ fun parseTajweed(
     val tagBuf = StringBuilder()
 
     return buildAnnotatedString {
+        var openColor: Color? = null
         var i = 0
         val n = raw.length
         while (i < n) {
@@ -50,22 +51,23 @@ fun parseTajweed(
 
             // Skip zero-width non-joiners that can split Arabic ligatures in some renderers
             if (ch != '\u200C') {
-                val activeRule = stack.lastOrNull()
-                if (activeRule != null) {
-                    val color = tajweedColorFor(activeRule, isDarkPaper)
-                    if (color != null) {
-                        pushStyle(SpanStyle(color = color))
-                        append(ch)
-                        pop()
-                    } else {
-                        append(ch)
-                    }
+                val isMark = ch in '\u064B'..'\u065F' || ch == '\u0670' || ch in '\u06D6'..'\u06ED'
+                // Keep combining diacritics attached to their base letter's span so shaddah/harakat never split.
+                val targetColor = if (isMark) {
+                    openColor
                 } else {
-                    append(ch)
+                    stack.lastOrNull()?.let { tajweedColorFor(it, isDarkPaper) }
                 }
+                if (targetColor != openColor) {
+                    if (openColor != null) pop()
+                    if (targetColor != null) pushStyle(SpanStyle(color = targetColor))
+                    openColor = targetColor
+                }
+                append(ch)
             }
             i += 1
         }
+        if (openColor != null) pop()
     }
 }
 

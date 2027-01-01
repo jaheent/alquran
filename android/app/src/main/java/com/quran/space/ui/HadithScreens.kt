@@ -1,9 +1,11 @@
 package com.quran.space.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +53,7 @@ import com.kyant.backdrop.Backdrop
 import com.quran.space.data.Hadith
 import com.quran.space.data.HadithBook
 import com.quran.space.data.HadithCollection
+import com.quran.space.data.BookmarkPin
 import com.quran.space.data.HadithRepository
 import com.quran.space.data.HadithTranslationEdition
 import com.quran.space.data.HadithTranslationManager
@@ -63,6 +70,12 @@ internal fun HadithCollectionsScreen(
     palette: SpacePalette,
     arabicFontFamily: FontFamily,
     collections: List<HadithCollection>,
+    hadithInstalled: Boolean,
+    hadithDownloading: Boolean,
+    hadithDownloadedBytes: Long,
+    hadithTotalBytes: Long,
+    hadithError: String?,
+    onDownloadHadith: () -> Unit,
     onPickCollection: (String) -> Unit,
 ) {
     val silver = palette.emblemInk
@@ -88,6 +101,83 @@ internal fun HadithCollectionsScreen(
             fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 26.dp),
         )
+
+        if (!hadithInstalled) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .vellumSurface(palette, RoundedCornerShape(20.dp), strong = true)
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Sahih al-Bukhari & Sahih Muslim",
+                    color = palette.arabicInk,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = HadithRepository.PACK_SIZE_LABEL,
+                    color = palette.dimInk,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                )
+                if (hadithDownloading) {
+                    if (hadithTotalBytes > 0L) {
+                        val frac = (hadithDownloadedBytes.toFloat() / hadithTotalBytes.toFloat()).coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { frac },
+                            color = palette.accent,
+                            trackColor = palette.divider,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "${(frac * 100).toInt()}%",
+                            color = palette.accentText,
+                            fontSize = 11.5.sp,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            color = palette.accent,
+                            trackColor = palette.divider,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "Downloading…",
+                            color = palette.accentText,
+                            fontSize = 11.5.sp,
+                        )
+                    }
+                } else {
+                    if (hadithError != null) {
+                        Text(
+                            text = hadithError,
+                            color = palette.arabicInk,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentSoft)
+                            .border(1.dp, palette.accent, RoundedCornerShape(999.dp))
+                            .jellyClickable(onClick = onDownloadHadith)
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = if (hadithError != null) "Retry Download" else "Download Hadith Library",
+                            color = palette.accentText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            return@Column
+        }
 
         collections.forEachIndexed { idx, col ->
             if (idx > 0) Spacer(Modifier.height(14.dp))
@@ -233,6 +323,7 @@ internal fun HadithBooksScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HadithReaderScreen(
     palette: SpacePalette,
@@ -247,8 +338,12 @@ internal fun HadithReaderScreen(
     activeLanguageCode: String, // "en" or downloaded code like "tam"
     activeEditionRefreshKey: Int,
     highlightHadithNumber: Double? = null,
+    bookmarkPins: List<BookmarkPin> = emptyList(),
+    onAddBookmarkPin: (BookmarkPin) -> Unit = {},
+    onRemoveBookmarkPin: (String) -> Unit = {},
 ) {
     val silver = palette.emblemInk
+    val haptics = LocalHapticFeedback.current
     var hadiths by remember(collectionId, bookNumber) { mutableStateOf<List<Hadith>>(emptyList()) }
     var activeEdition by remember(collectionId, activeLanguageCode, activeEditionRefreshKey) {
         mutableStateOf<HadithTranslationEdition?>(null)
@@ -268,7 +363,7 @@ internal fun HadithReaderScreen(
         }
     }
 
-    LaunchedEffect(collectionId, bookNumber) {
+    LaunchedEffect(collectionId, bookNumber, initialHadith) {
         hadiths = hadithRepository.getHadithsByBook(collectionId, bookNumber)
         if (initialHadith != null && hadiths.isNotEmpty()) {
             val idx = hadiths.indexOfFirst { it.hadithNumber == initialHadith }
@@ -339,6 +434,9 @@ internal fun HadithReaderScreen(
                 else -> "${activeEdition!!.shortLabel} · Downloaded"
             }
 
+            val hadithPinTarget = "$collectionId:$bookNumber:${hadith.hadithNumber}"
+            val existingPin = bookmarkPins.firstOrNull { it.kind == "hadith" && it.targetId == hadithPinTarget }
+            val isBookmarked = existingPin != null
             val isHighlighted = highlightedNum != null && hadith.hadithNumber == highlightedNum
             Column(
                 modifier = Modifier
@@ -349,12 +447,32 @@ internal fun HadithReaderScreen(
                             Modifier
                                 .background(palette.accent.copy(alpha = 0.24f), RoundedCornerShape(20.dp))
                                 .border(2.dp, palette.accent, RoundedCornerShape(20.dp))
-                                .clickable(
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                    indication = null,
-                                ) { highlightedNum = null }
                         } else {
                             Modifier
+                        },
+                    )
+                    .combinedClickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = { if (isHighlighted) highlightedNum = null },
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (existingPin != null) {
+                                onRemoveBookmarkPin(existingPin.id)
+                            } else {
+                                onAddBookmarkPin(
+                                    BookmarkPin(
+                                        id = "hadith_${collectionId}_${bookNumber}_${hadith.hadithNumber}",
+                                        kind = "hadith",
+                                        targetId = hadithPinTarget,
+                                        label = "${hadith.collectionNameEn} · #${hadith.numberLabel}",
+                                        subId = 0,
+                                        nx = 0f,
+                                        ny = 0f,
+                                        viewMode = "hadith",
+                                    ),
+                                )
+                            }
                         },
                     )
                     .padding(16.dp),
@@ -382,6 +500,14 @@ internal fun HadithReaderScreen(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
+                    if (isBookmarked) {
+                        AlQuranIcons.Bookmark(
+                            filled = true,
+                            tint = palette.accent,
+                            size = 15.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
@@ -573,7 +699,7 @@ internal fun HadithTranslationSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("English (Built-in)", color = if (enSelected) palette.accentText else palette.arabicInk, fontSize = 13.sp)
-            if (enSelected) Text("Active", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            if (enSelected) AlQuranIcons.Check(tint = palette.accentText, size = 16.dp)
         }
 
         if (catalogLoading) {
@@ -618,18 +744,29 @@ internal fun HadithTranslationSheet(
                             )
                         }
                         when {
-                            isDownloading -> Text("Downloading…", color = palette.accentText, fontSize = 11.sp)
-                            isSelected -> Text("Active", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            isDownloaded -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Use", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            isDownloading -> Text("…", color = palette.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            isSelected -> AlQuranIcons.Check(tint = palette.accentText, size = 16.dp)
+                            isDownloaded -> Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    "Remove",
-                                    color = palette.dimInk,
+                                    "Use",
+                                    color = palette.accentText,
                                     fontSize = 11.sp,
-                                    modifier = Modifier.jellyClickable { onDeleteEdition(ed.id) },
+                                    fontWeight = FontWeight.Medium,
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .jellyClickable { onDeleteEdition(ed.id) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AlQuranIcons.Delete(tint = palette.dimInk, size = 15.dp)
+                                }
                             }
-                            else -> Text("Download", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            else -> AlQuranIcons.Download(tint = palette.accentText, size = 16.dp)
                         }
                     }
                 }

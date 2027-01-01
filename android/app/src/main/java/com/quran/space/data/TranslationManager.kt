@@ -42,14 +42,14 @@ data class TranslatedAyahHit(
 )
 
 /**
- * Manages the full api.alquran.cloud translation catalog and offline downloads
- * inside context.noBackupFilesDir/translations/.
+ * Manages the Quran translation catalog and offline downloads from jaheent/alqurandata,
+ * stored in context.noBackupFilesDir/translations/.
  * Sahih International (en.sahih) is built into quran_core.db and always available offline.
  */
 class TranslationManager(context: Context) {
 
     private val dir = File(context.applicationContext.noBackupFilesDir, DIR_NAME)
-    private val catalogFile = File(dir, "catalog.json")
+    private val catalogFile = File(dir, "catalog_v1.json")
     private val metaFile = File(dir, "downloaded_meta.json")
 
     // In-memory cache shared across Dispatchers.IO coroutines: editionId -> (surah:ayah -> text)
@@ -115,7 +115,7 @@ class TranslationManager(context: Context) {
         }
     }
 
-    /** Returns cached catalog if available, otherwise fetches all translation editions from api.alquran.cloud. */
+    /** Returns cached catalog if available, otherwise fetches all translation editions from jaheent/alqurandata. */
     suspend fun loadCatalog(forceRefresh: Boolean = false): List<TranslationEdition> = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val raw = HttpCache.readOrFetch(catalogFile, CATALOG_URL, forceRefresh)
@@ -123,11 +123,11 @@ class TranslationManager(context: Context) {
 
         runCatching {
             val root = JSONObject(raw)
-            val data: JSONArray = root.getJSONArray("data")
+            val data: JSONArray = root.getJSONArray("editions")
             val list = mutableListOf(builtInSahih())
             for (i in 0 until data.length()) {
                 val o = data.getJSONObject(i)
-                val id = o.optString("identifier", "")
+                val id = o.optString("id", "")
                 if (id.isBlank() || id == BUILTIN_SAHIH_ID) continue
                 list.add(
                     TranslationEdition(
@@ -142,32 +142,21 @@ class TranslationManager(context: Context) {
         }.getOrDefault(listOf(builtInSahih()))
     }
 
-    /** Downloads a full Quran translation JSON from api.alquran.cloud and flattens to compact key->text JSON. */
+    /** Downloads a pre-flattened gzipped Quran translation JSON from jaheent/alqurandata. */
     suspend fun downloadEdition(edition: TranslationEdition): Boolean = withContext(Dispatchers.IO) {
         if (edition.id == BUILTIN_SAHIH_ID) return@withContext true
         dir.mkdirs()
-        runCatching {
-            val raw = HttpCache.get(QURAN_URL_TMPL.format(edition.id))
-            val surahs = JSONObject(raw).getJSONObject("data").getJSONArray("surahs")
-            val flat = JSONObject()
-            for (s in 0 until surahs.length()) {
-                val surahObj = surahs.getJSONObject(s)
-                val sNum = surahObj.getInt("number")
-                val ayahs = surahObj.getJSONArray("ayahs")
-                for (a in 0 until ayahs.length()) {
-                    val ayahObj = ayahs.getJSONObject(a)
-                    val aNum = ayahObj.getInt("numberInSurah")
-                    flat.put("$sNum:$aNum", ayahObj.optString("text", "").trim())
-                }
-            }
-            val dest = editionFile(edition.id)
-            val tmp = File(dir, "${dest.name}.tmp")
-            tmp.writeText(flat.toString(), Charsets.UTF_8)
-            tmp.renameTo(dest)
+        val safeId = edition.id.replace('/', '_')
+        val ok = HttpCache.downloadGzipToFile(
+            urlStr = EDITION_URL_TMPL.format(safeId),
+            dest = editionFile(edition.id),
+            minBytes = 1024L,
+        )
+        if (ok) {
             saveDownloadedMeta(edition)
             loadedCache.remove(edition.id)
-            true
-        }.getOrDefault(false)
+        }
+        ok
     }
 
     suspend fun deleteEdition(id: String) = withContext(Dispatchers.IO) {
@@ -254,7 +243,8 @@ class TranslationManager(context: Context) {
         const val BUILTIN_SAHIH_ID = "en.sahih"
         private const val TAG = "TranslationManager"
         private const val DIR_NAME = "translations"
-        private const val CATALOG_URL = "https://api.alquran.cloud/v1/edition/type/translation"
-        private const val QURAN_URL_TMPL = "https://api.alquran.cloud/v1/quran/%s"
+        private const val RELEASE_BASE = "https://github.com/jaheent/alqurandata/releases/download/data-v1"
+        private const val CATALOG_URL = "$RELEASE_BASE/quran_translations_catalog.json"
+        private const val EDITION_URL_TMPL = "$RELEASE_BASE/quran-tr_%s.json.gz"
     }
 }

@@ -74,7 +74,9 @@ a PR: it flags a change that goes against a learning.
 ## Build Rules
 
 - **Never build Android APKs** (e.g. `./gradlew assembleDebug`, `assembleRelease`, `bundleDebug`, `bundleRelease`, or installing via `adb`) without explicit user permission first.
+- **Complete change & wiring audit before every build:** Before bumping version, updating `CHANGELOG.md`, or running any Android build (`debug` or `release`), run a full `git status` + `git diff` review of every modified/new file in `android/` and trace changed code end-to-end into the UI per `.agents/skills/builder/SKILL.md` (no spot checks; stop and report unwired or broken changes first).
 - **Artideck previews:** Open **new** Artideck preview links automatically in the external browser (`adeck start ... --open`); do not re-open already open/existing links.
 - **Icon standard:** **Qalam & Mīzān** (`AlQuranIcons.kt` — `68:1 · 55:7 · 54:49`): exact `24×24` optical grid (*bi-qadar*), uniform `2.0.dp` rounded reed-pen stroke with one lifted open gap (*al-qalam*), and a single *nuqṭah* dot to balance asymmetry (*al-mīzān*).
 - **Theme-respect rule:** Never render monochrome vector drawables (like `ic_launcher_foreground`) untinted or hardcode light/dark ink hexes in UI composables. Always read colors from `SpacePalette` (e.g. `palette.emblemInk`, `palette.arabicInk`, `palette.dimInk`) and reuse `ThemedAppEmblem` so `LIGHT`, `DARK`, and `BLACK` modes all stay legible automatically.
+- **"push ponder" workflow:** Run `python3 External/sync_ponders.py`, sync `android/app/src/main/assets/entries.json` and `android/app/src/main/assets/visuals/` into `jaheent/alqurandata` (`main` branch, under `ponder/`), commit, and push so the Android app fetches and caches updates silently.
 

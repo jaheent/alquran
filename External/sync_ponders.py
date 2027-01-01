@@ -19,7 +19,7 @@ ARTIDECK_ROOT = Path.home() / ".local" / "share" / "artideck" / "projects" / "-h
 LOCAL_FONT_CSS = """<style id="offline-font-style">
   @font-face {
     font-family: 'Scheherazade New';
-    src: url('../fonts/scheherazade_new.ttf') format('truetype');
+    src: url('file:///android_asset/fonts/scheherazade_new.ttf') format('truetype');
     font-weight: 400 700;
     font-display: swap;
   }
@@ -141,26 +141,60 @@ def clean_inline(text: str) -> str:
     return text.strip()
 
 
-def format_block(body: str) -> str:
-    lines_out: list[str] = []
-    for raw in body.splitlines():
+def parse_excerpts(body: str, ayah_keys: list[str]) -> list[dict]:
+    """Extract Arabic + > blockquote translation pairs between '# Title' and first '## '."""
+    head = re.split(r"^##\s+", body, maxsplit=1, flags=re.M)[0]
+    excerpts: list[dict] = []
+    cur_ar: list[str] = []
+    idx = 0
+    for raw in head.splitlines():
         s = raw.strip()
-        if not s:
-            lines_out.append("")
+        if not s or s.startswith("# "):
             continue
-        # Skip markdown table separator rows
-        if re.match(r"^\|[\s\-:|]+\|$", s):
-            continue
+        if s.startswith(">"):
+            en = clean_inline(s[1:].strip())
+            ar = " ".join(cur_ar).strip()
+            if ar or en:
+                ref = ayah_keys[idx] if idx < len(ayah_keys) else ""
+                m_ref = re.search(r"\(([^)]*\d+:\d+)\)\s*$", en)
+                if m_ref:
+                    en = en[: m_ref.start()].strip()
+                    ref = ref or m_ref.group(1).strip()
+                excerpts.append({"ref": ref, "ar": ar, "en": en})
+                idx += 1
+                cur_ar = []
+        elif re.search(r"[\u0600-\u06FF]", s):
+            cur_ar.append(s)
+    return excerpts
+
+
+def parse_table_and_body(content: str) -> tuple[str, dict | None]:
+    prose_lines: list[str] = []
+    table_lines: list[str] = []
+    for raw in content.splitlines():
+        s = raw.strip()
         if s.startswith("|") and s.endswith("|"):
-            cells = [clean_inline(c) for c in s.strip("|").split("|")]
-            if cells and cells[0].lower() in {"layer", "clause", "clauses"}:
-                continue
-            lines_out.append(" · ".join(c for c in cells if c))
+            table_lines.append(s)
         else:
-            lines_out.append(clean_inline(s))
-    text = "\n".join(lines_out)
-    text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip()
+            prose_lines.append(clean_inline(s) if s else "")
+
+    table_obj: dict | None = None
+    if len(table_lines) >= 2:
+        headers: list[str] = []
+        rows: list[list[str]] = []
+        for idx, tline in enumerate(table_lines):
+            if re.match(r"^\|[\s\-:|]+\|$", tline):
+                continue
+            cells = [clean_inline(c) for c in tline.strip("|").split("|")]
+            if not headers:
+                headers = cells
+            else:
+                rows.append(cells)
+        if headers and rows:
+            table_obj = {"headers": headers, "rows": rows}
+
+    body_text = re.sub(r"\n{3,}", "\n\n", "\n".join(prose_lines)).strip()
+    return body_text, table_obj
 
 
 def parse_sections(body: str) -> tuple[list[dict], list[str]]:
@@ -181,9 +215,12 @@ def parse_sections(body: str) -> tuple[list[dict], list[str]]:
                 elif line:
                     footnotes.append(clean_inline(line))
             continue
-        formatted = format_block(content)
-        if formatted:
-            sections.append({"label": heading, "body": formatted})
+        body_text, table_obj = parse_table_and_body(content)
+        if body_text or table_obj:
+            sec: dict = {"label": heading, "body": body_text}
+            if table_obj is not None:
+                sec["table"] = table_obj
+            sections.append(sec)
     return sections, footnotes
 
 
@@ -218,6 +255,7 @@ def sync() -> None:
         sections, footnotes = parse_sections(body)
         ref = str(meta.get("ref", "")).strip()
         ayah_keys = [k.strip() for k in re.split(r"[,&]", ref) if re.match(r"^\d+:\d+$", k.strip())]
+        excerpts = parse_excerpts(body, ayah_keys)
         visual_asset = copy_visual(str(meta.get("visual", "")).strip())
         entry_id = re.sub(r"^\d+-\d+-", "", path.stem)
         entries.append(
@@ -230,6 +268,7 @@ def sync() -> None:
                 "subtitle": str(meta.get("subtitle", "")),
                 "tags": meta.get("tags", []),
                 "ayahs": ayah_keys,
+                "excerpts": excerpts,
                 "strip_bismillah_first": False,
                 "visual": visual_asset,
                 "sections": sections,

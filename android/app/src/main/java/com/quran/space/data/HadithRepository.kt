@@ -5,6 +5,8 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -55,54 +57,80 @@ class HadithRepository(context: Context) {
     private val dbFile: File
         get() = File(appContext.noBackupFilesDir, DB_NAME)
 
+    private val packMutex = Mutex()
+
     @Volatile
     private var db: SQLiteDatabase? = null
 
-    private fun copyAssetDb() {
-        dbFile.parentFile?.mkdirs()
-        val tmp = File(dbFile.parentFile, "$DB_NAME.tmp")
-        appContext.assets.open(DB_NAME).use { input ->
-            tmp.outputStream().use { output -> input.copyTo(output) }
-        }
-        if (!tmp.renameTo(dbFile)) {
-            tmp.delete()
-            error("Failed to install $DB_NAME")
+    fun isInstalled(): Boolean = dbFile.exists() && dbFile.length() > MIN_DB_BYTES
+
+    private fun closeDbLocked() {
+        synchronized(this) {
+            runCatching { db?.close() }
+            db = null
         }
     }
 
-    private fun openDbLocked(): SQLiteDatabase {
+    private fun openDbLocked(): SQLiteDatabase? {
+        if (!isInstalled()) return null
         db?.let { if (it.isOpen) return it }
         synchronized(this) {
+            if (!isInstalled()) return null
             db?.let { if (it.isOpen) return it }
-            if (!dbFile.exists()) {
-                copyAssetDb()
-            }
-            var candidate = SQLiteDatabase.openDatabase(
-                dbFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY,
-            )
-            if (candidate.version < DB_VERSION) {
-                candidate.close()
-                copyAssetDb()
-                candidate = SQLiteDatabase.openDatabase(
+            val candidate = runCatching {
+                SQLiteDatabase.openDatabase(
                     dbFile.absolutePath,
                     null,
                     SQLiteDatabase.OPEN_READONLY,
                 )
+            }.onFailure {
+                Log.w(TAG, "Failed opening $DB_NAME", it)
+            }.getOrNull() ?: return null
+            if (candidate.version < DB_VERSION) {
+                candidate.close()
+                return null
             }
             return candidate.also { db = it }
         }
     }
 
+    suspend fun downloadPack(
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
+    ): Boolean = withContext(Dispatchers.IO) {
+        packMutex.withLock {
+            closeDbLocked()
+            val ok = HttpCache.downloadGzipToFile(
+                urlStr = PACK_URL,
+                dest = dbFile,
+                minBytes = MIN_DB_BYTES,
+                readTimeoutMs = 90_000,
+                expectedSha256 = PACK_SHA256,
+                onProgress = onProgress,
+            )
+            if (ok) {
+                openDbLocked() != null
+            } else {
+                false
+            }
+        }
+    }
+
+    suspend fun deletePack() = withContext(Dispatchers.IO) {
+        packMutex.withLock {
+            closeDbLocked()
+            if (dbFile.exists()) dbFile.delete()
+        }
+    }
+
     suspend fun getCollections(): List<HadithCollection> = withContext(Dispatchers.IO) {
+        val database = openDbLocked() ?: return@withContext emptyList()
         val sql = """
             SELECT collection, COUNT(*) AS total, COUNT(DISTINCT book_number) AS books
             FROM hadiths
             GROUP BY collection
             ORDER BY CASE collection WHEN 'bukhari' THEN 0 WHEN 'muslim' THEN 1 ELSE 2 END
         """.trimIndent()
-        openDbLocked().rawQuery(sql, null).use { c ->
+        database.rawQuery(sql, null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val id = c.getString(0)
@@ -121,6 +149,7 @@ class HadithRepository(context: Context) {
     }
 
     suspend fun getBooks(collection: String): List<HadithBook> = withContext(Dispatchers.IO) {
+        val database = openDbLocked() ?: return@withContext emptyList()
         val sql = """
             SELECT book_number, book_name_en, COUNT(*) AS cnt
             FROM hadiths
@@ -128,7 +157,7 @@ class HadithRepository(context: Context) {
             GROUP BY book_number, book_name_en
             ORDER BY book_number
         """.trimIndent()
-        openDbLocked().rawQuery(sql, arrayOf(collection)).use { c ->
+        database.rawQuery(sql, arrayOf(collection)).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val bookNum = c.getInt(0)
@@ -147,13 +176,14 @@ class HadithRepository(context: Context) {
     }
 
     suspend fun getHadithsByBook(collection: String, bookNumber: Int): List<Hadith> = withContext(Dispatchers.IO) {
+        val database = openDbLocked() ?: return@withContext emptyList()
         val sql = """
             SELECT collection, hadith_number, book_number, book_name_en, hadith_in_book, text_en, text_ar
             FROM hadiths
             WHERE collection = ? AND book_number = ?
             ORDER BY hadith_number
         """.trimIndent()
-        openDbLocked().rawQuery(sql, arrayOf(collection, bookNumber.toString())).use { c ->
+        database.rawQuery(sql, arrayOf(collection, bookNumber.toString())).use { c ->
             buildList {
                 while (c.moveToNext()) add(readHadith(c))
             }
@@ -161,18 +191,20 @@ class HadithRepository(context: Context) {
     }
 
     suspend fun getHadith(collection: String, hadithNumber: Double): Hadith? = withContext(Dispatchers.IO) {
+        val database = openDbLocked() ?: return@withContext null
         val sql = """
             SELECT collection, hadith_number, book_number, book_name_en, hadith_in_book, text_en, text_ar
             FROM hadiths
             WHERE collection = ? AND hadith_number = ?
             LIMIT 1
         """.trimIndent()
-        openDbLocked().rawQuery(sql, arrayOf(collection, hadithNumber.toString())).use { c ->
+        database.rawQuery(sql, arrayOf(collection, hadithNumber.toString())).use { c ->
             if (c.moveToFirst()) readHadith(c) else null
         }
     }
 
     suspend fun search(query: String, collection: String? = null, limit: Int = 20): List<Hadith> = withContext(Dispatchers.IO) {
+        val database = openDbLocked() ?: return@withContext emptyList()
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return@withContext emptyList()
 
@@ -201,7 +233,7 @@ class HadithRepository(context: Context) {
                 arrayOf(asNumber.toString(), limit.toString())
             }
             return@withContext runCatching {
-                openDbLocked().rawQuery(sql, args).use { c ->
+                database.rawQuery(sql, args).use { c ->
                     buildList { while (c.moveToNext()) add(readHadith(c)) }
                 }
             }.getOrDefault(emptyList())
@@ -232,7 +264,7 @@ class HadithRepository(context: Context) {
         }
 
         runCatching {
-            openDbLocked().rawQuery(sql, args).use { c ->
+            database.rawQuery(sql, args).use { c ->
                 buildList { while (c.moveToNext()) add(readHadith(c)) }
             }
         }.onFailure {
@@ -258,6 +290,12 @@ class HadithRepository(context: Context) {
     companion object {
         const val DB_NAME = "hadith_core.db"
         const val DB_VERSION = 1
+        const val PACK_SIZE_LABEL = "13.6 MB"
+        private const val MIN_DB_BYTES = 1_000_000L
+        private const val PACK_URL =
+            "https://github.com/jaheent/alqurandata/releases/download/data-v1/hadith_core.db.gz"
+        private const val PACK_SHA256 =
+            "a1eb109e4c5cd74321996c6afcfc10f57fb9970d82ea37c8ffb1282d90ddec8b"
         private const val TAG = "HadithRepository"
 
         fun collectionNameEn(id: String): String = when (id) {

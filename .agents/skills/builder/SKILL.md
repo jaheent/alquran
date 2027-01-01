@@ -32,10 +32,28 @@ Before running any Gradle APK task (`assembleDebug`, `assembleRelease`,
    - Multiple devices connected → notify and ask which serial to install to.
    - Skip install only if the user explicitly says `build only` / `no install`.
 
-## 2. Wiring Audit (Before Building)
+## 2. Wiring Audit (Mandatory Gate Before Building)
 
-Use `trail` first (`trail map`, `trail skeleton`, `trail grep`) before opening
-large files. Check every affected seam:
+Never skip this step — even after context compaction, and before bumping
+`versionCode`/`versionName`, editing `CHANGELOG.md`, or invoking Gradle.
+
+1. **Complete change check first:**
+   - Run `git status --short` and inspect `git diff --stat` plus the full
+     `git diff` of **every** modified/new file under `android/` (code, assets,
+     `res/`, `build.gradle.kts`, `AndroidManifest.xml`). Do not rely on
+     `stat -newer` spot checks alone.
+   - For every changed/added function, state field, asset, or UI control, trace
+     it end-to-end with `trail grep` / `trail callers`: data source →
+     repository/manager → `QuranSpaceApp` state/callback → rendered UI screen.
+     Flag any dead/uncalled code, overwritten state, startup-vs-screen timing
+     races (e.g. startup sync mutating state before a screen computes "new"
+     diffs), or missing fallback/empty states.
+   - If any change is unwired, unreachable, or breaks existing behavior, stop
+     and report it clearly before releasing (fix only build-breaking issues or
+     items the user asked to fix).
+
+2. **Check every core seam** (use `trail` first — `trail map`, `trail skeleton`,
+   `trail grep` — before opening large files):
 
 - **DI & manifest:** `MainActivity.kt` constructs and passes every repository
   and manager into `QuranSpaceApp`. `AndroidManifest.xml` has required
@@ -53,7 +71,7 @@ large files. Check every affected seam:
   columns, FTS5 joins, row counts, and `PRAGMA user_version` against repository
   `DB_VERSION` constants:
   - `android/app/src/main/assets/quran_core.db` ↔ `QuranRepository.DB_VERSION`
-  - `android/app/src/main/assets/hadith_core.db` ↔ `HadithRepository.DB_VERSION`
+  - `External/data/hadith_core.db` (if present; downloaded on demand in app) ↔ `HadithRepository.DB_VERSION`
 - **State & edge cases:** Flag non-persisted UI state (e.g. `remember` instead
   of `JournalRepository`), concurrent-action guards (e.g. double download),
   and out-of-scope variable references inside Compose `LazyColumn` items.
@@ -85,7 +103,7 @@ the requested variant.
 
 ## 4. Testing & Smoke Verification
 
-No `android/app/src/test` or `androidTest` suites exist yet.
+Run existing JVM unit tests (`./gradlew testDebugUnitTest`) before or with the build. No `androidTest` suite exists yet.
 
 1. **Always (when checking wiring):** SQLite schema + FTS5 query check via
    `python3`.
@@ -115,3 +133,12 @@ No `android/app/src/test` or `androidTest` suites exist yet.
 - Root `CHANGELOG.md`: plain caveman style, no code names or jargon, only `Add` and `Fix`.
 - Keep `## Unreleased` on top for debug/WIP work.
 - On `release` build: tag `## vX.Y — YYYY-MM-DD`, bump `versionName` (start `0.1`, increment `.1`, `0.9` → `1.0` unless user says otherwise) and increment `versionCode`.
+- On **`rebuild`** (e.g. `rebuild release`, `rebuild debug`): **do not** bump `versionName`, `versionCode`, or create a new version header in `CHANGELOG.md` — rebuild the current version in place.
+
+## 7. Release Types
+
+Two release tracks:
+1. **GitHub release (current default):** Keep using the debug keystore (`signingConfigs.getByName("debug")`) for sideloading and GitHub Releases.
+2. **Play Store release (not enabled yet):** Once the user decides to ship to Play Store, configure a real release keystore. After that, every `release` build produces **both** outputs:
+   - 1 for GitHub
+   - 1 for Play Store

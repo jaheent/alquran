@@ -6,49 +6,22 @@
     <title>Ayat al-Kursi — Mirror</title>
     <style>
       /* Silver-base Mirror visual — color strictly for highlights */
-      /* Locked Sundus & Fiddah palette (76:21 · 55:64 · 24:35) */
       :root {
-        --bg: #0a0f0d;
-        --elev: #121916;
-        --elev-active: #1a2420;
-        --border: rgba(199, 214, 207, 0.14);
-        --rail: rgba(199, 214, 207, 0.28);
-        --silver: #c7d6cf;
-        --text: #edf2f0;
-        --muted: #99aba3;
-        --dim: #6c7f77;
-        --accent: #68a889;
-        --accent-bright: #84bfa2;
-        --accent-soft: rgba(104, 168, 137, 0.14);
-        --accent-border: rgba(104, 168, 137, 0.36);
-        --rare: #d4c4ad;
-        --rare-soft: rgba(212, 196, 173, 0.14);
-        --rare-border: rgba(212, 196, 173, 0.36);
-      }
-
-      :root[data-theme="black"] {
-        --bg: #0a0f0d;
-        --elev: #121916;
-        --elev-active: #1a2420;
-      }
-
-      :root[data-theme="light"] {
-        --bg: #f4f6f4;
-        --elev: #e7ece9;
-        --elev-active: #fbfcfb;
-        --border: rgba(18, 29, 25, 0.11);
-        --rail: rgba(42, 82, 68, 0.28);
-        --silver: #2a5244;
-        --text: #121d19;
-        --muted: #4f615a;
-        --dim: #64756e;
-        --accent: #2f6b55;
-        --accent-bright: #2a5244;
-        --accent-soft: rgba(47, 107, 85, 0.10);
-        --accent-border: rgba(47, 107, 85, 0.32);
-        --rare: #7a5c32;
-        --rare-soft: rgba(122, 92, 50, 0.10);
-        --rare-border: rgba(122, 92, 50, 0.32);
+        --bg: #0b0e11;
+        --elev: #12171c;
+        --border: #262f38;
+        --rail: #3a444f;
+        --silver: #a9b3be;
+        --text: #edf1f5;
+        --muted: #98a2ad;
+        --dim: #66707a;
+        --accent: #22c55e;
+        --accent-bright: #4ade80;
+        --accent-soft: rgba(34, 197, 94, 0.12);
+        --accent-border: rgba(74, 222, 128, 0.38);
+        --rare: #d9b87a;
+        --rare-soft: rgba(217, 184, 122, 0.14);
+        --rare-border: rgba(217, 184, 122, 0.4);
       }
 
       * {
@@ -279,7 +252,7 @@
   <style id="offline-font-style">
   @font-face {
     font-family: 'Scheherazade New';
-    src: url('../fonts/scheherazade_new.ttf') format('truetype');
+    src: url('file:///android_asset/fonts/scheherazade_new.ttf') format('truetype');
     font-weight: 400 700;
     font-display: swap;
   }
@@ -545,8 +518,8 @@
     align-items: center;
     padding: 2px;
     border-radius: 9px;
-    background: var(--elev);
-    border: 1px solid var(--border);
+    background: #14191e;
+    border: 1px solid #283038;
     gap: 2px;
   }
   ryugi-segment {
@@ -557,14 +530,14 @@
     border-radius: 7px;
     font-size: 11.5px;
     font-weight: 500;
-    color: var(--muted);
+    color: #98a2ad;
     cursor: pointer;
     user-select: none;
     transition: background 180ms ease, color 180ms ease;
   }
   ryugi-segment[data-active="true"] {
-    background: var(--elev-active);
-    color: var(--text);
+    background: #222a32;
+    color: #edf1f5;
   }
   ryugi-action-icon {
     display: inline-flex;
@@ -573,14 +546,14 @@
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    background: var(--elev);
-    border: 1px solid var(--border);
-    color: var(--text);
+    background: #14191e;
+    border: 1px solid #283038;
+    color: #dce2e8;
     cursor: pointer;
     user-select: none;
   }
   ryugi-action-icon:active {
-    background: var(--elev-active);
+    background: #222a32;
   }
 </style>
 <script id="ryugi-offline-shim-script">

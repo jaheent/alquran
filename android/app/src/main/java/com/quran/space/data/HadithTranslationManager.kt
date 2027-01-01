@@ -32,7 +32,7 @@ data class TranslatedHadithHit(
 )
 
 /**
- * Manages optional Hadith translation editions from fawazahmed0/hadith-api (jsDelivr CDN),
+ * Manages optional Hadith translation editions from jaheent/alqurandata,
  * cached offline in context.noBackupFilesDir/hadith_translations/.
  *
  * English and Arabic are built into hadith_core.db and always available offline.
@@ -41,7 +41,7 @@ data class TranslatedHadithHit(
 class HadithTranslationManager(context: Context) {
 
     private val dir = File(context.applicationContext.noBackupFilesDir, DIR_NAME)
-    private val catalogFile = File(dir, "catalog.json")
+    private val catalogFile = File(dir, "catalog_v1.json")
     private val metaFile = File(dir, "downloaded_meta.json")
 
     // Thread-safe cache: editionId -> (normalizedNumberString -> text)
@@ -99,61 +99,50 @@ class HadithTranslationManager(context: Context) {
         }
     }
 
-    /** Returns catalog of available Bukhari & Muslim non-Arabic/non-English editions. */
+    /** Returns catalog of available Bukhari & Muslim non-Arabic/non-English editions from jaheent/alqurandata. */
     suspend fun loadCatalog(forceRefresh: Boolean = false): List<HadithTranslationEdition> = withContext(Dispatchers.IO) {
         dir.mkdirs()
         val raw = HttpCache.readOrFetch(catalogFile, EDITIONS_URL, forceRefresh, readTimeoutMs = 45_000)
             ?: return@withContext emptyList()
 
         runCatching {
-            val root = JSONObject(raw)
+            val editions = JSONObject(raw).getJSONArray("editions")
             val list = mutableListOf<HadithTranslationEdition>()
-            for (collection in listOf("bukhari", "muslim")) {
-                val bookObj = root.optJSONObject(collection) ?: continue
-                val editions = bookObj.optJSONArray("collection") ?: continue
-                for (i in 0 until editions.length()) {
-                    val o = editions.getJSONObject(i)
-                    val id = o.optString("name", "")
-                    val lang = o.optString("language", "")
-                    if (id.isBlank()) continue
-                    if (id.startsWith("ara-") || id.startsWith("eng-")) continue
-                    val code = id.substringBefore('-')
-                    list.add(
-                        HadithTranslationEdition(
-                            id = id,
-                            collection = collection,
-                            language = lang.ifBlank { code.uppercase() },
-                            languageCode = code,
-                        ),
-                    )
-                }
+            for (i in 0 until editions.length()) {
+                val o = editions.getJSONObject(i)
+                val id = o.optString("id", "")
+                if (id.isBlank()) continue
+                val coll = o.optString("collection", "")
+                val lang = o.optString("language", "")
+                val code = o.optString("languageCode", id.substringBefore('-'))
+                list.add(
+                    HadithTranslationEdition(
+                        id = id,
+                        collection = coll,
+                        language = lang.ifBlank { code.uppercase() },
+                        languageCode = code,
+                    ),
+                )
             }
             list.sortedWith(compareBy({ it.language != "Tamil" }, { it.language }, { it.collection }))
         }.getOrDefault(emptyList())
     }
 
-    /** Downloads a full edition JSON and flattens it to { "<hadithnumber>": "<text>" }. */
+    /** Downloads a pre-flattened gzipped Hadith translation JSON from jaheent/alqurandata. */
     suspend fun downloadEdition(edition: HadithTranslationEdition): Boolean = withContext(Dispatchers.IO) {
         dir.mkdirs()
-        runCatching {
-            val raw = HttpCache.get(EDITION_URL_TMPL.format(edition.id), readTimeoutMs = 45_000)
-            val hadiths = JSONObject(raw).getJSONArray("hadiths")
-            val flat = JSONObject()
-            for (i in 0 until hadiths.length()) {
-                val h = hadiths.getJSONObject(i)
-                val text = cleanHadithText(h.optString("text", ""))
-                if (text.isEmpty()) continue
-                val key = formatHadithNumber(h.optDouble("hadithnumber", 0.0))
-                if (key != "0") flat.put(key, text)
-            }
-            val dest = editionFile(edition.id)
-            val tmp = File(dir, "${dest.name}.tmp")
-            tmp.writeText(flat.toString(), Charsets.UTF_8)
-            tmp.renameTo(dest)
+        val safeId = edition.id.replace('/', '_')
+        val ok = HttpCache.downloadGzipToFile(
+            urlStr = EDITION_URL_TMPL.format(safeId),
+            dest = editionFile(edition.id),
+            minBytes = 1024L,
+            readTimeoutMs = 60_000,
+        )
+        if (ok) {
             saveDownloadedMeta(edition)
             loadedCache.remove(edition.id)
-            true
-        }.getOrDefault(false)
+        }
+        ok
     }
 
     suspend fun deleteEdition(id: String) = withContext(Dispatchers.IO) {
@@ -239,7 +228,8 @@ class HadithTranslationManager(context: Context) {
         const val BUILTIN_EN_ID = "en.builtin"
         const val DIR_NAME = "hadith_translations"
         private val TRAILING_CHAPTER_TA = Regex("""\s*அத்தியாயம்\s*:\s*$""")
-        private const val EDITIONS_URL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions.min.json"
-        private const val EDITION_URL_TMPL = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/%s.min.json"
+        private const val RELEASE_BASE = "https://github.com/jaheent/alqurandata/releases/download/data-v1"
+        private const val EDITIONS_URL = "$RELEASE_BASE/hadith_translations_catalog.json"
+        private const val EDITION_URL_TMPL = "$RELEASE_BASE/hadith-tr_%s.json.gz"
     }
 }

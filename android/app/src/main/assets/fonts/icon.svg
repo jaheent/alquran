@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <rect x="0" y="0" width="108" height="108" fill="#F4F6F4"/>
+  <g transform="translate(11.16 7.50) scale(0.17 0.17)" fill="none" stroke="#2A5244" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M366,196 V342" stroke-width="21"/>
+    <path d="M322,196 V322 C322,334 314,342 302,342 H254 C242,342 234,334 234,322 V280 C234,268 242,260 254,260 H280 C292,260 298,266 298,278 V300" stroke-width="21"/>
+    <path d="M212,302 V352 C212,364 204,372 192,372 H170" stroke-width="21"/>
+    <path d="M176,196 V274" stroke-width="21"/>
+    <path d="M156,170 H196" stroke-width="11"/>
+    <path d="M138,260 V324 C138,336 146,344 158,344" stroke-width="21"/>
+    <g transform="rotate(45 250 225)" stroke="none" fill="#2A5244">
+      <path d="M245.5,216 H254.5 A4.5,4.5 0 0,1 259,220.5 V229.5 A4.5,4.5 0 0,1 254.5,234 H245.5 A4.5,4.5 0 0,1 241,229.5 V220.5 A4.5,4.5 0 0,1 245.5,216 Z"/>
+    </g>
+    <g transform="rotate(45 280 225)" stroke="none" fill="#2A5244">
+      <path d="M275.5,216 H284.5 A4.5,4.5 0 0,1 289,220.5 V229.5 A4.5,4.5 0 0,1 284.5,234 H275.5 A4.5,4.5 0 0,1 271,229.5 V220.5 A4.5,4.5 0 0,1 275.5,216 Z"/>
+    </g>
+    <g transform="rotate(45 158 303)" stroke="none" fill="#2A5244">
+      <path d="M153.5,294 H162.5 A4.5,4.5 0 0,1 167,298.5 V307.5 A4.5,4.5 0 0,1 162.5,312 H153.5 A4.5,4.5 0 0,1 149,307.5 V298.5 A4.5,4.5 0 0,1 153.5,294 Z"/>
+    </g>
+  </g>
+</svg>

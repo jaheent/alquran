@@ -1,6 +1,13 @@
 # Trail local graph cache
 /.trail/
 
+# Local agentic tooling & configs
+/.agents/
+/.artideck
+/AGENTS.md
+/opencode.json
+/.ignore
+
 # Large regenerable databases & raw downloads
 /External/data/
 /External/.venv/

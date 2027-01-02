@@ -95,4 +95,6 @@ python3 External/analyze.py links 2:255 --limit 8
 
 *Made for calm study and reflection.*
 
+Licensed under the [GNU GPL v3.0](LICENSE).
+
 </div>
